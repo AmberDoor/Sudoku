@@ -655,6 +655,12 @@
       <div class="keypad" id="keypad"></div>
 
       <div class="utility-row">
+        <select class="mini-btn theme-select" id="mistakeLimit" aria-label="Mistake limit">
+          <option value="3">3 mistakes</option>
+          <option value="5">5 mistakes</option>
+          <option value="10">10 mistakes</option>
+          <option value="0">Mistakes off</option>
+        </select>
         <select class="mini-btn theme-select" id="themeSelect" aria-label="Background theme">
           <option value="phuket">Phuket Palms</option>
           <option value="winter">Winter Wonderland</option>
@@ -699,7 +705,6 @@
   <script>
     (() => {
       const STORAGE_PREFIX = 'sudoku_ipad_v1_';
-      const MAX_MISTAKES = 3;
       const STATS_KEY = STORAGE_PREFIX + 'stats';
       const DIFF_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard', super_hard: 'Super Hard' };
       // Change `id` to show the message again to anyone who dismissed the old one.
@@ -742,7 +747,8 @@
         paused: false,
         lost: false,
         statsOpen: false,
-        helpOpen: false
+        helpOpen: false,
+        mistakeLimit: 3
       };
 
       let timerId = null;
@@ -755,6 +761,7 @@
           if (typeof prefs.autoClean === 'boolean') state.autoClean = prefs.autoClean;
           if (typeof prefs.lefty === 'boolean') state.lefty = prefs.lefty;
           if (typeof prefs.showTimer === 'boolean') state.showTimer = prefs.showTimer;
+          if ([0, 3, 5, 10].includes(prefs.mistakeLimit)) state.mistakeLimit = prefs.mistakeLimit;
           if (prefs.lastDiff && DIFF_CLUES[prefs.lastDiff]) state.diff = prefs.lastDiff;
         } catch {}
       }
@@ -766,6 +773,7 @@
             autoClean: state.autoClean,
             lefty: state.lefty,
             showTimer: state.showTimer,
+            mistakeLimit: state.mistakeLimit,
             lastDiff: state.diff
           }));
         } catch {}
@@ -1117,10 +1125,12 @@
           state.board[idx] = digit;
           state.notes[idx] = [];
           if (digit !== state.solution[idx]) {
-            state.mistakes++;
-            if (state.mistakes >= MAX_MISTAKES) {
-              state.lost = true;
-              showToast(`Game over: ${MAX_MISTAKES} mistakes.`, true);
+            if (state.mistakeLimit > 0) {
+              state.mistakes++;
+              if (state.mistakes >= state.mistakeLimit) {
+                state.lost = true;
+                showToast(`Game over: ${state.mistakeLimit} mistakes.`, true);
+              }
             }
           } else if (state.autoClean) {
             for (const p of peersOf(idx)) {
@@ -1190,7 +1200,10 @@
         el('btnRedo').disabled = inputLocked() || state.redoStack.length === 0;
         el('btnLoadCP').disabled = !state.checkpoint;
         el('cpStatus').textContent = state.checkpoint ? 'Checkpoint saved' : '';
-        el('mistakes').textContent = `Mistakes: ${state.mistakes}/${MAX_MISTAKES}`;
+        el('mistakes').textContent = state.mistakeLimit > 0
+          ? `Mistakes: ${state.mistakes}/${state.mistakeLimit}`
+          : 'Mistakes: off';
+        el('mistakeLimit').value = String(state.mistakeLimit);
         el('timer').textContent = state.showTimer ? formatTime(state.elapsed) : 'Timer hidden';
         el('btnTimerToggle').textContent = state.showTimer ? 'Hide Timer' : 'Show Timer';
 
@@ -1480,6 +1493,11 @@
       }
 
       applyTheme(loadTheme());
+      el('mistakeLimit').addEventListener('change', e => {
+        state.mistakeLimit = Number(e.target.value);
+        savePrefs();
+        renderAll();
+      });
       el('themeSelect').addEventListener('change', e => {
         applyTheme(e.target.value);
         saveTheme(e.target.value);
