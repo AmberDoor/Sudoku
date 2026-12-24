@@ -349,8 +349,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      background: var(--accent-soft);
-      border: 1px solid var(--accent);
+      background: linear-gradient(135deg, #fff7e6 0%, #ffffff 100%);
+      border: 2px solid #b91c1c;
       border-radius: 12px;
       box-shadow: var(--shadow);
       padding: 8px 8px 8px 16px;
@@ -361,9 +361,12 @@
     .greeting-text {
       font-size: 1.3rem;
       font-weight: 800;
-      color: var(--accent);
+      color: #b91c1c;
       line-height: 1.2;
     }
+
+    .greeting-text::before { content: '🎄 '; }
+    .greeting-text::after { content: ' 🎅'; }
 
     .greeting-actions {
       display: flex;
@@ -393,6 +396,11 @@
     .greeting-whatsapp {
       background: var(--ok);
       border-color: var(--ok);
+    }
+
+    .greeting-email {
+      background: #b91c1c;
+      border-color: #b91c1c;
     }
 
     .greeting-reply[hidden] { display: none; }
@@ -429,9 +437,12 @@
     .toast.warn { color: var(--warn); }
 
     html[data-theme='phuket'] {
-      background-color: #e4f5f1;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='%230f766e' opacity='0.10'%3E%3Cpath d='M55 260 Q74 165 62 70 L70 70 Q84 165 64 260Z'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-160 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-125 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-90 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-55 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-20 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(15 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(160 66 68)'/%3E%3Ccircle cx='60' cy='80' r='7'/%3E%3Ccircle cx='72' cy='82' r='7'/%3E%3C/g%3E%3C/svg%3E");
-      background-size: 260px 260px;
+      background-color: #bfe6f5;
+      background-image: url("phuket-bg.jpg");
+      background-size: cover;
+      background-position: center bottom;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
     }
 
     html[data-theme='winter'] {
@@ -490,6 +501,22 @@
       font-size: 1rem;
       touch-action: manipulation;
     }
+
+    .help-panel h2 {
+      margin: 0 0 6px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .help-panel ol {
+      margin: 0 0 12px;
+      padding-left: 22px;
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+
+    .help-panel li { margin-bottom: 4px; }
 
     .cell.check-flash { box-shadow: inset 0 0 0 3px var(--error); }
 
@@ -643,6 +670,7 @@
         <button class="mini-btn" id="btnPause">Pause</button>
         <button class="mini-btn" id="btnCheck">Check</button>
         <button class="mini-btn" id="btnStats">Stats</button>
+        <button class="mini-btn" id="btnHelp">Help</button>
       </div>
 
       <div class="stats-panel" id="statsPanel" hidden>
@@ -650,6 +678,20 @@
           <thead><tr><th>Level</th><th>Played</th><th>Won</th><th>Win %</th><th>Best</th></tr></thead>
           <tbody id="statsBody"></tbody>
         </table>
+      </div>
+
+      <div class="stats-panel help-panel" id="helpPanel" hidden>
+        <h2>How to play</h2>
+        <ol>
+          <li>Tap an empty square, then tap a number at the bottom to fill it in.</li>
+          <li>Each row, column and thick 3×3 box must contain 1 to 9, each only once.</li>
+          <li>Tap <b>Notes</b> first to jot small possible numbers in a square.</li>
+          <li>A wrong number is a mistake. 3 mistakes ends the game.</li>
+          <li><b>Hint</b> fills one square, <b>Check</b> flashes wrong entries, <b>Undo</b> takes back a move.</li>
+          <li><b>Pause</b> hides the puzzle while you take a break.</li>
+          <li>Your game and stats save automatically on this iPad.</li>
+        </ol>
+        <button class="mini-btn result-new" id="btnHelpClose">Got it</button>
       </div>
     </div>
   </div>
@@ -699,7 +741,8 @@
         greetingOpen: false,
         paused: false,
         lost: false,
-        statsOpen: false
+        statsOpen: false,
+        helpOpen: false
       };
 
       let timerId = null;
@@ -1018,6 +1061,8 @@
         el('btnStats').classList.toggle('on', state.statsOpen);
         el('statsPanel').hidden = !state.statsOpen;
         if (state.statsOpen) renderStats();
+        el('btnHelp').classList.toggle('on', state.helpOpen);
+        el('helpPanel').hidden = !state.helpOpen;
       }
 
       function pushUndo() {
@@ -1379,6 +1424,15 @@
         renderAll();
       });
       el('btnResultNew').addEventListener('click', () => newGame(state.diff));
+      el('btnHelp').addEventListener('click', () => {
+        state.helpOpen = !state.helpOpen;
+        renderAll();
+      });
+      el('btnHelpClose').addEventListener('click', () => {
+        markHelpSeen();
+        state.helpOpen = false;
+        renderAll();
+      });
 
       el('btnGreetingClose').addEventListener('click', dismissGreeting);
 
@@ -1431,6 +1485,22 @@
         saveTheme(e.target.value);
       });
 
+      function isHelpSeen() {
+        try {
+          return localStorage.getItem(STORAGE_PREFIX + 'help_seen') === '1';
+        } catch {
+          return false;
+        }
+      }
+
+      function markHelpSeen() {
+        try {
+          localStorage.setItem(STORAGE_PREFIX + 'help_seen', '1');
+        } catch {}
+      }
+
+      state.helpOpen = !isHelpSeen();
+      renderAll();
       state.greetingOpen = GREETING_MESSAGE.enabled && !isGreetingDismissed();
       renderGreeting();
       startTimer();
