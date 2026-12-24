@@ -339,6 +339,80 @@
       justify-content: center;
     }
 
+    .greeting {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 8px 8px 8px 16px;
+    }
+
+    .greeting[hidden] { display: none; }
+
+    .greeting-text {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.2;
+    }
+
+    .greeting-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .greeting-reply {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .greeting-whatsapp {
+      background: var(--ok);
+      border-color: var(--ok);
+    }
+
+    .greeting-reply[hidden] { display: none; }
+
+    .greeting-close {
+      flex: 0 0 auto;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
     .toast {
       text-align: center;
       min-height: 22px;
@@ -368,6 +442,15 @@
         <button class="pill" data-diff="medium">Medium</button>
         <button class="pill" data-diff="hard">Hard</button>
         <button class="pill" data-diff="super_hard">Super Hard</button>
+      </div>
+    </div>
+
+    <div class="greeting" id="greeting" role="status" aria-live="polite" hidden>
+      <span class="greeting-text" id="greetingText"></span>
+      <div class="greeting-actions">
+        <a class="greeting-reply greeting-whatsapp" id="linkWhatsApp" target="_blank" rel="noopener" hidden>WhatsApp</a>
+        <a class="greeting-reply greeting-email" id="linkEmail" hidden>Email</a>
+        <button class="greeting-close" id="btnGreetingClose" type="button" aria-label="Dismiss message">×</button>
       </div>
     </div>
 
@@ -407,6 +490,7 @@
         <button class="mini-btn" id="btnSaveCP">Set Checkpoint</button>
         <button class="mini-btn" id="btnLoadCP" disabled>Revert Checkpoint</button>
         <button class="mini-btn" id="btnNew">New Puzzle</button>
+        <button class="mini-btn" id="btnMessage">Message</button>
         <button class="mini-btn" id="btnTimerToggle">Hide Timer</button>
       </div>
     </div>
@@ -415,6 +499,16 @@
   <script>
     (() => {
       const STORAGE_PREFIX = 'sudoku_ipad_v1_';
+      // Change `id` to show the message again to anyone who dismissed the old one.
+      // Reply buttons stay hidden until their contact is set (not a YOUR_* placeholder).
+      const GREETING_MESSAGE = {
+        id: 'xmas-2026',
+        enabled: true,
+        text: 'Happy X’mas, Grandad!',
+        whatsappNumber: 'YOUR_WHATSAPP_NUMBER_WITH_COUNTRY_CODE',
+        replyEmail: 'YOUR_EMAIL_HERE',
+        replySubject: 'Reply from Sudoku'
+      };
       const DIFF_CLUES = {
         easy: 42,
         medium: 34,
@@ -440,7 +534,8 @@
         undoStack: [],
         redoStack: [],
         checkpoint: null,
-        completed: false
+        completed: false,
+        greetingOpen: false
       };
 
       let timerId = null;
@@ -506,6 +601,56 @@
         } catch {
           return false;
         }
+      }
+
+      function greetingKey() {
+        return STORAGE_PREFIX + 'msg_dismissed_' + GREETING_MESSAGE.id;
+      }
+
+      function isGreetingDismissed() {
+        try {
+          return localStorage.getItem(greetingKey()) === '1';
+        } catch {
+          return false;
+        }
+      }
+
+      function isSetContact(value) {
+        const v = (value || '').trim();
+        return v !== '' && !v.startsWith('YOUR_');
+      }
+
+      function whatsappUrl() {
+        if (!isSetContact(GREETING_MESSAGE.whatsappNumber)) return null;
+        const digits = GREETING_MESSAGE.whatsappNumber.replace(/\D/g, '');
+        return `https://wa.me/${digits}?text=${encodeURIComponent(GREETING_MESSAGE.replySubject || '')}`;
+      }
+
+      function emailUrl() {
+        if (!isSetContact(GREETING_MESSAGE.replyEmail)) return null;
+        const subject = encodeURIComponent(GREETING_MESSAGE.replySubject || '');
+        const body = encodeURIComponent('Hi! Thanks for the message.');
+        return `mailto:${GREETING_MESSAGE.replyEmail.trim()}?subject=${subject}&body=${body}`;
+      }
+
+      function renderGreeting() {
+        el('greetingText').textContent = GREETING_MESSAGE.text;
+        el('greeting').hidden = !(GREETING_MESSAGE.enabled && state.greetingOpen);
+        el('btnMessage').hidden = !GREETING_MESSAGE.enabled;
+        const waUrl = whatsappUrl();
+        const mailUrl = emailUrl();
+        el('linkWhatsApp').hidden = !waUrl;
+        el('linkWhatsApp').href = waUrl || '#';
+        el('linkEmail').hidden = !mailUrl;
+        el('linkEmail').href = mailUrl || '#';
+      }
+
+      function dismissGreeting() {
+        try {
+          localStorage.setItem(greetingKey(), '1');
+        } catch {}
+        state.greetingOpen = false;
+        renderGreeting();
       }
 
       function showToast(msg, isWarn = false) {
@@ -970,6 +1115,13 @@
 
       el('btnNew').addEventListener('click', () => newGame(state.diff));
 
+      el('btnGreetingClose').addEventListener('click', dismissGreeting);
+
+      el('btnMessage').addEventListener('click', () => {
+        state.greetingOpen = !state.greetingOpen;
+        renderGreeting();
+      });
+
       el('btnTimerToggle').addEventListener('click', () => {
         state.showTimer = !state.showTimer;
         savePrefs();
@@ -980,6 +1132,8 @@
       loadPrefs();
       if (!loadGame(state.diff)) newGame(state.diff);
       else renderAll();
+      state.greetingOpen = GREETING_MESSAGE.enabled && !isGreetingDismissed();
+      renderGreeting();
       startTimer();
     })();
   </script>
