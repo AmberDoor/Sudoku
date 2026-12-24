@@ -464,6 +464,95 @@
       touch-action: manipulation;
     }
 
+    .board-wrap { position: relative; }
+
+    .board-wrap.paused .board { visibility: hidden; }
+
+    .pause-overlay {
+      display: none;
+      position: absolute;
+      inset: 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-size: 1.4rem;
+      font-weight: 800;
+    }
+
+    .board-wrap.paused .pause-overlay { display: flex; }
+
+    .pause-overlay .mini-btn {
+      min-height: 44px;
+      padding: 0 22px;
+      font-size: 1rem;
+      touch-action: manipulation;
+    }
+
+    .cell.check-flash { box-shadow: inset 0 0 0 3px var(--error); }
+
+    .result-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 10px 10px 10px 16px;
+    }
+
+    .result-panel[hidden] { display: none; }
+
+    .result-text { display: flex; flex-direction: column; gap: 2px; }
+
+    .result-text strong {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .result-text span {
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    .result-new {
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 1rem;
+      touch-action: manipulation;
+    }
+
+    .stats-panel {
+      background: var(--surface);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 10px 14px;
+      overflow-x: auto;
+    }
+
+    .stats-panel[hidden] { display: none; }
+
+    .stats-panel table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    .stats-panel th,
+    .stats-panel td {
+      padding: 8px 6px;
+      text-align: center;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stats-panel th:first-child,
+    .stats-panel td:first-child { text-align: left; }
+
     @media (max-width: 520px) {
       .action-row { grid-template-columns: repeat(3, 1fr); }
       .keypad { grid-template-columns: repeat(5, 1fr); }
@@ -510,6 +599,18 @@
 
     <div class="board-wrap">
       <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+      <div class="pause-overlay" id="pauseOverlay">
+        <span>Paused</span>
+        <button class="mini-btn" id="btnResume">Resume</button>
+      </div>
+    </div>
+
+    <div class="result-panel" id="resultPanel" hidden>
+      <div class="result-text">
+        <strong id="resultTitle"></strong>
+        <span id="resultDetail"></span>
+      </div>
+      <button class="mini-btn result-new" id="btnResultNew">New Puzzle</button>
     </div>
 
     <div class="toast" id="toast"></div>
@@ -539,6 +640,16 @@
         <button class="mini-btn" id="btnNew">New Puzzle</button>
         <button class="mini-btn" id="btnMessage">Message</button>
         <button class="mini-btn" id="btnTimerToggle">Hide Timer</button>
+        <button class="mini-btn" id="btnPause">Pause</button>
+        <button class="mini-btn" id="btnCheck">Check</button>
+        <button class="mini-btn" id="btnStats">Stats</button>
+      </div>
+
+      <div class="stats-panel" id="statsPanel" hidden>
+        <table>
+          <thead><tr><th>Level</th><th>Played</th><th>Won</th><th>Win %</th><th>Best</th></tr></thead>
+          <tbody id="statsBody"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -546,6 +657,9 @@
   <script>
     (() => {
       const STORAGE_PREFIX = 'sudoku_ipad_v1_';
+      const MAX_MISTAKES = 3;
+      const STATS_KEY = STORAGE_PREFIX + 'stats';
+      const DIFF_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard', super_hard: 'Super Hard' };
       // Change `id` to show the message again to anyone who dismissed the old one.
       // Reply buttons stay hidden until their contact is set (not a YOUR_* placeholder).
       const GREETING_MESSAGE = {
@@ -582,7 +696,10 @@
         redoStack: [],
         checkpoint: null,
         completed: false,
-        greetingOpen: false
+        greetingOpen: false,
+        paused: false,
+        lost: false,
+        statsOpen: false
       };
 
       let timerId = null;
@@ -621,7 +738,8 @@
             mistakes: state.mistakes,
             elapsed: state.elapsed,
             checkpoint: state.checkpoint,
-            completed: state.completed
+            completed: state.completed,
+            lost: state.lost
           }));
         } catch {}
       }
@@ -641,6 +759,8 @@
           state.elapsed = g.elapsed || 0;
           state.checkpoint = g.checkpoint || null;
           state.completed = !!g.completed;
+          state.lost = !!g.lost;
+          state.paused = false;
           state.undoStack = [];
           state.redoStack = [];
           state.selected = -1;
@@ -815,9 +935,89 @@
         state.redoStack = [];
         state.checkpoint = null;
         state.completed = false;
+        state.lost = false;
+        state.paused = false;
+        bumpStat(diff, 'played');
         saveGame();
         renderAll();
         showToast(`New ${diff.replace('_', ' ')} puzzle ready.`);
+      }
+
+      function inputLocked() {
+        return state.completed || state.lost || state.paused;
+      }
+
+      function loadStats() {
+        try {
+          return JSON.parse(localStorage.getItem(STATS_KEY)) || {};
+        } catch {
+          return {};
+        }
+      }
+
+      function bumpStat(diff, field, elapsed = 0) {
+        const all = loadStats();
+        const s = all[diff] || { played: 0, won: 0, best: 0 };
+        if (field === 'played') {
+          s.played++;
+        } else {
+          s.won++;
+          if (!s.best || elapsed < s.best) s.best = elapsed;
+        }
+        all[diff] = s;
+        try {
+          localStorage.setItem(STATS_KEY, JSON.stringify(all));
+        } catch {}
+      }
+
+      function renderStats() {
+        const all = loadStats();
+        el('statsBody').innerHTML = Object.keys(DIFF_LABELS).map(d => {
+          const s = all[d] || { played: 0, won: 0, best: 0 };
+          const pct = s.played ? Math.round((s.won / s.played) * 100) : 0;
+          const best = s.best ? formatTime(s.best) : '—';
+          return `<tr><td>${DIFF_LABELS[d]}</td><td>${s.played}</td><td>${s.won}</td><td>${pct}%</td><td>${best}</td></tr>`;
+        }).join('');
+      }
+
+      function togglePause() {
+        if (state.completed || state.lost) return;
+        state.paused = !state.paused;
+        renderAll();
+      }
+
+      function checkWork() {
+        if (state.paused) return;
+        const wrong = [];
+        for (let i = 0; i < 81; i++) {
+          if (state.puzzle[i] === 0 && state.board[i] !== 0 && state.board[i] !== state.solution[i]) {
+            wrong.push(i);
+          }
+        }
+        if (!wrong.length) {
+          showToast('Everything filled in so far is correct.');
+          return;
+        }
+        showToast(`${wrong.length} wrong ${wrong.length === 1 ? 'entry' : 'entries'} flashed.`, true);
+        const cells = el('board').children;
+        wrong.forEach(i => cells[i].classList.add('check-flash'));
+        setTimeout(() => wrong.forEach(i => cells[i] && cells[i].classList.remove('check-flash')), 1500);
+      }
+
+      function renderExtras() {
+        const done = state.completed || state.lost;
+        el('resultPanel').hidden = !done;
+        if (state.completed) el('resultTitle').textContent = 'Solved!';
+        if (state.lost) el('resultTitle').textContent = 'Game over';
+        el('resultDetail').textContent =
+          `${DIFF_LABELS[state.diff]} · ${formatTime(state.elapsed)} · ${state.mistakes} mistake${state.mistakes === 1 ? '' : 's'}`;
+        document.querySelector('.board-wrap').classList.toggle('paused', state.paused);
+        el('btnPause').textContent = state.paused ? 'Resume' : 'Pause';
+        el('btnPause').classList.toggle('on', state.paused);
+        el('btnPause').disabled = done;
+        el('btnStats').classList.toggle('on', state.statsOpen);
+        el('statsPanel').hidden = !state.statsOpen;
+        if (state.statsOpen) renderStats();
       }
 
       function pushUndo() {
@@ -850,7 +1050,7 @@
       }
 
       function applyDigitToCell(idx, digit) {
-        if (idx < 0 || state.puzzle[idx] !== 0 || state.completed) return;
+        if (inputLocked() || idx < 0 || state.puzzle[idx] !== 0) return;
 
         if (state.notesMode) {
           if (state.board[idx] !== 0) return;
@@ -873,6 +1073,10 @@
           state.notes[idx] = [];
           if (digit !== state.solution[idx]) {
             state.mistakes++;
+            if (state.mistakes >= MAX_MISTAKES) {
+              state.lost = true;
+              showToast(`Game over: ${MAX_MISTAKES} mistakes.`, true);
+            }
           } else if (state.autoClean) {
             for (const p of peersOf(idx)) {
               const pos = state.notes[p].indexOf(digit);
@@ -887,7 +1091,7 @@
       }
 
       function eraseCell(idx) {
-        if (idx < 0 || state.puzzle[idx] !== 0 || state.completed) return;
+        if (inputLocked() || idx < 0 || state.puzzle[idx] !== 0) return;
         if (state.board[idx] === 0 && state.notes[idx].length === 0) return;
         pushUndo();
         if (state.board[idx] !== 0) state.board[idx] = 0;
@@ -901,6 +1105,7 @@
           if (state.board[i] !== state.solution[i]) return false;
         }
         state.completed = true;
+        bumpStat(state.diff, 'won', state.elapsed);
         showToast('Puzzle solved! Well done.');
         return true;
       }
@@ -914,7 +1119,7 @@
       function startTimer() {
         clearInterval(timerId);
         timerId = setInterval(() => {
-          if (!state.completed) {
+          if (!state.paused && !state.completed && !state.lost) {
             state.elapsed++;
             el('timer').textContent = state.showTimer ? formatTime(state.elapsed) : 'Timer hidden';
             if (state.elapsed % 10 === 0) saveGame();
@@ -924,6 +1129,7 @@
 
       // ---- Rendering ----
       function renderAll() {
+        renderExtras();
         // Difficulty pills
         document.querySelectorAll('#diffBar .pill').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.diff === state.diff);
@@ -935,11 +1141,11 @@
         el('btnLefty').classList.toggle('on', state.lefty);
         el('actionRow').classList.toggle('lefty', state.lefty);
         el('btnNotes').classList.toggle('active', state.notesMode);
-        el('btnUndo').disabled = state.undoStack.length === 0;
-        el('btnRedo').disabled = state.redoStack.length === 0;
+        el('btnUndo').disabled = inputLocked() || state.undoStack.length === 0;
+        el('btnRedo').disabled = inputLocked() || state.redoStack.length === 0;
         el('btnLoadCP').disabled = !state.checkpoint;
         el('cpStatus').textContent = state.checkpoint ? 'Checkpoint saved' : '';
-        el('mistakes').textContent = `Mistakes: ${state.mistakes}`;
+        el('mistakes').textContent = `Mistakes: ${state.mistakes}/${MAX_MISTAKES}`;
         el('timer').textContent = state.showTimer ? formatTime(state.elapsed) : 'Timer hidden';
         el('btnTimerToggle').textContent = state.showTimer ? 'Hide Timer' : 'Show Timer';
 
@@ -1058,7 +1264,7 @@
       });
 
       el('btnUndo').addEventListener('click', () => {
-        if (!state.undoStack.length) return;
+        if (!state.undoStack.length || inputLocked()) return;
         state.redoStack.push({
           board: state.board.slice(),
           notes: state.notes.map(n => n.slice()),
@@ -1073,7 +1279,7 @@
       });
 
       el('btnRedo').addEventListener('click', () => {
-        if (!state.redoStack.length) return;
+        if (!state.redoStack.length || inputLocked()) return;
         state.undoStack.push({
           board: state.board.slice(),
           notes: state.notes.map(n => n.slice()),
@@ -1088,6 +1294,7 @@
       });
 
       el('btnAutoNotes').addEventListener('click', () => {
+        if (inputLocked()) return;
         pushUndo();
         for (let i = 0; i < 81; i++) {
           if (state.board[i] === 0) {
@@ -1104,6 +1311,7 @@
       });
 
       el('btnClearNotes').addEventListener('click', () => {
+        if (inputLocked()) return;
         pushUndo();
         state.notes = Array.from({ length: 81 }, () => []);
         saveGame();
@@ -1112,7 +1320,7 @@
       });
 
       el('btnHint').addEventListener('click', () => {
-        if (state.completed) return;
+        if (inputLocked()) return;
         let target = state.selected;
         if (target < 0 || state.board[target] === state.solution[target]) {
           target = state.board.findIndex((v, i) => v !== state.solution[i]);
@@ -1139,6 +1347,7 @@
       });
 
       el('btnSaveCP').addEventListener('click', () => {
+        if (inputLocked()) return;
         state.checkpoint = {
           board: state.board.slice(),
           notes: state.notes.map(n => n.slice()),
@@ -1150,7 +1359,7 @@
       });
 
       el('btnLoadCP').addEventListener('click', () => {
-        if (!state.checkpoint) return;
+        if (!state.checkpoint || inputLocked()) return;
         pushUndo();
         state.board = state.checkpoint.board.slice();
         state.notes = state.checkpoint.notes.map(n => n.slice());
@@ -1161,6 +1370,15 @@
       });
 
       el('btnNew').addEventListener('click', () => newGame(state.diff));
+
+      el('btnPause').addEventListener('click', togglePause);
+      el('btnResume').addEventListener('click', togglePause);
+      el('btnCheck').addEventListener('click', checkWork);
+      el('btnStats').addEventListener('click', () => {
+        state.statsOpen = !state.statsOpen;
+        renderAll();
+      });
+      el('btnResultNew').addEventListener('click', () => newGame(state.diff));
 
       el('btnGreetingClose').addEventListener('click', dismissGreeting);
 
