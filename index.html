@@ -599,6 +599,8 @@
         <button class="pill" data-diff="medium">Medium</button>
         <button class="pill" data-diff="hard">Hard</button>
         <button class="pill" data-diff="super_hard">Super Hard</button>
+        <button class="pill" data-diff="expert">Expert</button>
+        <button class="pill" data-diff="evil">Evil</button>
       </div>
     </div>
 
@@ -676,6 +678,7 @@
         <button class="mini-btn" id="btnPause">Pause</button>
         <button class="mini-btn" id="btnCheck">Check</button>
         <button class="mini-btn" id="btnStats">Stats</button>
+        <button class="mini-btn" id="btnDiagonal">Diagonal: Off</button>
         <button class="mini-btn" id="btnHelp">Help</button>
       </div>
 
@@ -691,6 +694,7 @@
         <ol>
           <li>Tap an empty square, then tap a number at the bottom to fill it in.</li>
           <li>Each row, column and thick 3×3 box must contain 1 to 9, each only once.</li>
+          <li><b>Diagonal</b> mode also needs both long diagonals to contain 1 to 9.</li>
           <li>Tap <b>Notes</b> first to jot small possible numbers in a square.</li>
           <li>A wrong number is a mistake. 3 mistakes ends the game.</li>
           <li><b>Hint</b> fills one square, <b>Check</b> flashes wrong entries, <b>Undo</b> takes back a move.</li>
@@ -706,7 +710,7 @@
     (() => {
       const STORAGE_PREFIX = 'sudoku_ipad_v1_';
       const STATS_KEY = STORAGE_PREFIX + 'stats';
-      const DIFF_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard', super_hard: 'Super Hard' };
+      const DIFF_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard', super_hard: 'Super Hard', expert: 'Expert', evil: 'Evil' };
       // Change `id` to show the message again to anyone who dismissed the old one.
       // Reply buttons stay hidden until their contact is set (not a YOUR_* placeholder).
       const GREETING_MESSAGE = {
@@ -721,7 +725,9 @@
         easy: 42,
         medium: 34,
         hard: 28,
-        super_hard: 23
+        super_hard: 23,
+        expert: 21,
+        evil: 20
       };
 
       const state = {
@@ -748,7 +754,8 @@
         lost: false,
         statsOpen: false,
         helpOpen: false,
-        mistakeLimit: 3
+        mistakeLimit: 3,
+        diagonal: false
       };
 
       let timerId = null;
@@ -762,6 +769,7 @@
           if (typeof prefs.lefty === 'boolean') state.lefty = prefs.lefty;
           if (typeof prefs.showTimer === 'boolean') state.showTimer = prefs.showTimer;
           if ([0, 3, 5, 10].includes(prefs.mistakeLimit)) state.mistakeLimit = prefs.mistakeLimit;
+          if (typeof prefs.diagonal === 'boolean') state.diagonal = prefs.diagonal;
           if (prefs.lastDiff && DIFF_CLUES[prefs.lastDiff]) state.diff = prefs.lastDiff;
         } catch {}
       }
@@ -774,14 +782,24 @@
             lefty: state.lefty,
             showTimer: state.showTimer,
             mistakeLimit: state.mistakeLimit,
+            diagonal: state.diagonal,
             lastDiff: state.diff
           }));
         } catch {}
       }
 
+      // Classic and Diagonal games are saved separately so each keeps its own progress.
+      function gameKey(diff) {
+        return STORAGE_PREFIX + (state.diagonal ? 'game_diag_' : 'game_') + diff;
+      }
+
+      function statKey(diff) {
+        return state.diagonal ? 'diag_' + diff : diff;
+      }
+
       function saveGame() {
         try {
-          localStorage.setItem(STORAGE_PREFIX + 'game_' + state.diff, JSON.stringify({
+          localStorage.setItem(gameKey(state.diff), JSON.stringify({
             puzzle: state.puzzle,
             solution: state.solution,
             board: state.board,
@@ -797,7 +815,7 @@
 
       function loadGame(diff) {
         try {
-          const raw = localStorage.getItem(STORAGE_PREFIX + 'game_' + diff);
+          const raw = localStorage.getItem(gameKey(diff));
           if (!raw) return false;
           const g = JSON.parse(raw);
           if (!Array.isArray(g.board) || g.board.length !== 81) return false;
@@ -890,9 +908,17 @@
         return arr;
       }
 
-      function isValid(grid, idx, val) {
+      function isValid(grid, idx, val, diag = state.diagonal) {
         const r = Math.floor(idx / 9);
         const c = idx % 9;
+        if (diag) {
+          if (r === c) {
+            for (let i = 0; i < 9; i++) if (grid[i * 10] === val && i * 10 !== idx) return false;
+          }
+          if (r + c === 8) {
+            for (let i = 0; i < 9; i++) if (grid[i * 8 + 8] === val && i * 8 + 8 !== idx) return false;
+          }
+        }
         for (let i = 0; i < 9; i++) {
           if (grid[r * 9 + i] === val) return false;
           if (grid[i * 9 + c] === val) return false;
@@ -949,14 +975,10 @@
         return count;
       }
 
-      function generatePuzzle(diff) {
-        const sol = Array(81).fill(0);
-        fillGrid(sol);
+      function carvePuzzle(sol, targetClues) {
         const puz = sol.slice();
-        const targetClues = DIFF_CLUES[diff] || 32;
         const indices = shuffle([...Array(81).keys()]);
         let clues = 81;
-
         for (const idx of indices) {
           if (clues <= targetClues) break;
           const backup = puz[idx];
@@ -968,7 +990,236 @@
             clues--;
           }
         }
-        return { puzzle: puz, solution: sol };
+        return puz;
+      }
+
+      function buildUnits() {
+        const units = [];
+        for (let r = 0; r < 9; r++) units.push(Array.from({ length: 9 }, (_, c) => r * 9 + c));
+        for (let c = 0; c < 9; c++) units.push(Array.from({ length: 9 }, (_, r) => r * 9 + c));
+        for (let b = 0; b < 9; b++) {
+          const br = Math.floor(b / 3) * 3;
+          const bc = (b % 3) * 3;
+          const u = [];
+          for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) u.push((br + dr) * 9 + bc + dc);
+          units.push(u);
+        }
+        if (state.diagonal) {
+          units.push(Array.from({ length: 9 }, (_, i) => i * 10));
+          units.push(Array.from({ length: 9 }, (_, i) => i * 8 + 8));
+        }
+        return units;
+      }
+
+      // Solves with human techniques and returns the hardest one needed:
+      // 1 singles, 2 pointing/box-line, 3 naked/hidden pairs, 4 X-Wing, 5 XY-Wing, 6 beyond these.
+      function gradePuzzle(puz) {
+        const units = buildUnits();
+        const unitsOf = Array.from({ length: 81 }, () => []);
+        units.forEach((u, id) => u.forEach(i => unitsOf[i].push(id)));
+        const seen = Array.from({ length: 81 }, () => Array(81).fill(false));
+        units.forEach(u => u.forEach(i => u.forEach(j => { seen[i][j] = true; })));
+        const grid = Array(81).fill(0);
+        const cand = Array(81).fill(0x1ff);
+        const bit = d => 1 << (d - 1);
+        const pop = m => { let n = 0; for (let x = m; x; x &= x - 1) n++; return n; };
+        const boxOf = j => Math.floor(Math.floor(j / 9) / 3) * 3 + Math.floor((j % 9) / 3);
+        const place = (i, d) => {
+          grid[i] = d;
+          cand[i] = 0;
+          for (const u of unitsOf[i]) for (const j of units[u]) if (!grid[j]) cand[j] &= ~bit(d);
+        };
+        const elim = (i, mask) => {
+          const next = cand[i] & ~mask;
+          if (next === cand[i]) return false;
+          cand[i] = next;
+          return true;
+        };
+
+        for (let i = 0; i < 81; i++) if (puz[i]) place(i, puz[i]);
+
+        const singles = () => {
+          let progress = false;
+          for (let i = 0; i < 81; i++) {
+            if (!grid[i] && pop(cand[i]) === 1) {
+              place(i, Math.log2(cand[i]) + 1);
+              progress = true;
+            }
+          }
+          if (progress) return true;
+          for (const u of units) {
+            for (let d = 1; d <= 9; d++) {
+              if (u.some(j => grid[j] === d)) continue;
+              const spots = u.filter(j => !grid[j] && (cand[j] & bit(d)));
+              if (spots.length === 1) {
+                place(spots[0], d);
+                return true;
+              }
+            }
+          }
+          return false;
+        };
+
+        const intersections = () => {
+          let changed = false;
+          for (let b = 18; b < 27; b++) {
+            for (let d = 1; d <= 9; d++) {
+              const spots = units[b].filter(j => !grid[j] && (cand[j] & bit(d)));
+              if (spots.length < 2) continue;
+              const rows = new Set(spots.map(j => Math.floor(j / 9)));
+              const cols = new Set(spots.map(j => j % 9));
+              if (rows.size === 1) {
+                const r = [...rows][0];
+                for (let c = 0; c < 9; c++) {
+                  const j = r * 9 + c;
+                  if (!units[b].includes(j) && elim(j, bit(d))) changed = true;
+                }
+              }
+              if (cols.size === 1) {
+                const c = [...cols][0];
+                for (let r = 0; r < 9; r++) {
+                  const j = r * 9 + c;
+                  if (!units[b].includes(j) && elim(j, bit(d))) changed = true;
+                }
+              }
+            }
+          }
+          for (let l = 0; l < 18; l++) {
+            for (let d = 1; d <= 9; d++) {
+              const spots = units[l].filter(j => !grid[j] && (cand[j] & bit(d)));
+              if (spots.length < 2) continue;
+              const boxes = new Set(spots.map(boxOf));
+              if (boxes.size === 1) {
+                const b = [...boxes][0];
+                for (const j of units[18 + b]) {
+                  if (!units[l].includes(j) && elim(j, bit(d))) changed = true;
+                }
+              }
+            }
+          }
+          return changed;
+        };
+
+        const pairs = () => {
+          let changed = false;
+          for (const u of units) {
+            const empt = u.filter(j => !grid[j]);
+            for (let a = 0; a < empt.length; a++) {
+              for (let b = a + 1; b < empt.length; b++) {
+                const i = empt[a];
+                const j = empt[b];
+                if (pop(cand[i]) === 2 && cand[i] === cand[j]) {
+                  for (const k of empt) {
+                    if (k !== i && k !== j && elim(k, cand[i])) changed = true;
+                  }
+                }
+              }
+            }
+            for (let d1 = 1; d1 <= 9; d1++) {
+              for (let d2 = d1 + 1; d2 <= 9; d2++) {
+                const A = empt.filter(j => cand[j] & bit(d1));
+                const B = empt.filter(j => cand[j] & bit(d2));
+                if (A.length === 2 && B.length === 2 && A[0] === B[0] && A[1] === B[1]) {
+                  const keep = bit(d1) | bit(d2);
+                  for (const j of A) if (elim(j, 0x1ff & ~keep)) changed = true;
+                }
+              }
+            }
+          }
+          return changed;
+        };
+
+        const xwing = () => {
+          let changed = false;
+          for (let d = 1; d <= 9; d++) {
+            for (let dir = 0; dir < 2; dir++) {
+              const lines = [];
+              for (let l = 0; l < 9; l++) {
+                const cells = units[dir === 0 ? l : 9 + l].filter(j => !grid[j] && (cand[j] & bit(d)));
+                if (cells.length === 2) lines.push({ l, cells });
+              }
+              for (let x = 0; x < lines.length; x++) {
+                for (let y = x + 1; y < lines.length; y++) {
+                  const pa = lines[x].cells.map(j => (dir === 0 ? j % 9 : Math.floor(j / 9)));
+                  const pb = lines[y].cells.map(j => (dir === 0 ? j % 9 : Math.floor(j / 9)));
+                  if (pa[0] !== pb[0] || pa[1] !== pb[1]) continue;
+                  for (let l = 0; l < 9; l++) {
+                    if (l === lines[x].l || l === lines[y].l) continue;
+                    for (const p of pa) {
+                      const j = dir === 0 ? l * 9 + p : p * 9 + l;
+                      if (elim(j, bit(d))) changed = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+          return changed;
+        };
+
+        const xywing = () => {
+          let changed = false;
+          const bi = [];
+          for (let i = 0; i < 81; i++) if (!grid[i] && pop(cand[i]) === 2) bi.push(i);
+          for (const p of bi) {
+            const pins = bi.filter(q => q !== p && seen[p][q]);
+            const low = cand[p] & -cand[p];
+            const high = cand[p] ^ low;
+            for (const [ba, bb] of [[low, high], [high, low]]) {
+              for (const p1 of pins) {
+                if (!(cand[p1] & ba) || (cand[p1] & bb)) continue;
+                const c = cand[p1] & ~ba;
+                for (const p2 of pins) {
+                  if (cand[p2] !== (bb | c)) continue;
+                  for (let t = 0; t < 81; t++) {
+                    if (grid[t] || t === p1 || t === p2 || !(cand[t] & c)) continue;
+                    if (seen[t][p1] && seen[t][p2] && elim(t, c)) changed = true;
+                  }
+                }
+              }
+            }
+          }
+          return changed;
+        };
+
+        let grade = 1;
+        while (grid.some(v => !v)) {
+          if (singles()) continue;
+          if (intersections()) { grade = Math.max(grade, 2); continue; }
+          if (pairs()) { grade = Math.max(grade, 3); continue; }
+          if (xwing()) { grade = Math.max(grade, 4); continue; }
+          if (xywing()) { grade = Math.max(grade, 5); continue; }
+          return 6;
+        }
+        return grade;
+      }
+
+      // Diagonal adds constraints, so its puzzles grade lower; each mode has its own ranges.
+      const GRADE_RANGE = {
+        classic: {
+          easy: [1, 1], medium: [2, 2], hard: [3, 3], super_hard: [3, 4], expert: [4, 5], evil: [6, 6]
+        },
+        diagonal: {
+          easy: [1, 1], medium: [1, 2], hard: [2, 3], super_hard: [3, 3], expert: [4, 5], evil: [6, 6]
+        }
+      };
+
+      function generatePuzzle(diff) {
+        const ranges = state.diagonal ? GRADE_RANGE.diagonal : GRADE_RANGE.classic;
+        const [lo, hi] = ranges[diff] || [1, 5];
+        const targetClues = DIFF_CLUES[diff] || 32;
+        const started = performance.now();
+        let best = null;
+        while (performance.now() - started < 3000) {
+          const sol = Array(81).fill(0);
+          fillGrid(sol);
+          const puz = carvePuzzle(sol, targetClues);
+          const grade = gradePuzzle(puz);
+          if (grade >= lo && grade <= hi) return { puzzle: puz, solution: sol };
+          const dist = grade < lo ? lo - grade : grade - hi;
+          if (!best || dist < best.dist) best = { puzzle: puz, solution: sol, dist };
+        }
+        return { puzzle: best.puzzle, solution: best.solution };
       }
 
       function newGame(diff = state.diff) {
@@ -988,7 +1239,7 @@
         state.completed = false;
         state.lost = false;
         state.paused = false;
-        bumpStat(diff, 'played');
+        bumpStat(statKey(diff), 'played');
         saveGame();
         renderAll();
         showToast(`New ${diff.replace('_', ' ')} puzzle ready.`);
@@ -1023,11 +1274,15 @@
 
       function renderStats() {
         const all = loadStats();
-        el('statsBody').innerHTML = Object.keys(DIFF_LABELS).map(d => {
-          const s = all[d] || { played: 0, won: 0, best: 0 };
+        const rows = [
+          ...Object.keys(DIFF_LABELS).map(d => [d, DIFF_LABELS[d]]),
+          ...Object.keys(DIFF_LABELS).map(d => ['diag_' + d, 'Diagonal ' + DIFF_LABELS[d]])
+        ];
+        el('statsBody').innerHTML = rows.map(([key, label]) => {
+          const s = all[key] || { played: 0, won: 0, best: 0 };
           const pct = s.played ? Math.round((s.won / s.played) * 100) : 0;
           const best = s.best ? formatTime(s.best) : '—';
-          return `<tr><td>${DIFF_LABELS[d]}</td><td>${s.played}</td><td>${s.won}</td><td>${pct}%</td><td>${best}</td></tr>`;
+          return `<tr><td>${label}</td><td>${s.played}</td><td>${s.won}</td><td>${pct}%</td><td>${best}</td></tr>`;
         }).join('');
       }
 
@@ -1067,6 +1322,8 @@
         el('btnPause').classList.toggle('on', state.paused);
         el('btnPause').disabled = done;
         el('btnStats').classList.toggle('on', state.statsOpen);
+        el('btnDiagonal').classList.toggle('on', state.diagonal);
+        el('btnDiagonal').textContent = `Diagonal: ${state.diagonal ? 'On' : 'Off'}`;
         el('statsPanel').hidden = !state.statsOpen;
         if (state.statsOpen) renderStats();
         el('btnHelp').classList.toggle('on', state.helpOpen);
@@ -1097,6 +1354,10 @@
           for (let dc = 0; dc < 3; dc++) {
             set.add((br + dr) * 9 + (bc + dc));
           }
+        }
+        if (state.diagonal) {
+          if (r === c) for (let i = 0; i < 9; i++) set.add(i * 10);
+          if (r + c === 8) for (let i = 0; i < 9; i++) set.add(i * 8 + 8);
         }
         set.delete(idx);
         return [...set];
@@ -1160,7 +1421,7 @@
           if (state.board[i] !== state.solution[i]) return false;
         }
         state.completed = true;
-        bumpStat(state.diff, 'won', state.elapsed);
+        bumpStat(statKey(state.diff), 'won', state.elapsed);
         showToast('Puzzle solved! Well done.');
         return true;
       }
@@ -1428,6 +1689,12 @@
       });
 
       el('btnNew').addEventListener('click', () => newGame(state.diff));
+      el('btnDiagonal').addEventListener('click', () => {
+        state.diagonal = !state.diagonal;
+        savePrefs();
+        if (!loadGame(state.diff)) newGame(state.diff);
+        else renderAll();
+      });
 
       el('btnPause').addEventListener('click', togglePause);
       el('btnResume').addEventListener('click', togglePause);
