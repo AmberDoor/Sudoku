@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="phuket">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -7,6 +7,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Sudoku" />
   <title>Sudoku — Ad-Free</title>
+  <meta name="theme-color" content="#1d63dc" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
       --bg: #f4f6f8;
@@ -423,6 +428,42 @@
 
     .toast.warn { color: var(--warn); }
 
+    html[data-theme='phuket'] {
+      background-color: #e4f5f1;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='%230f766e' opacity='0.10'%3E%3Cpath d='M55 260 Q74 165 62 70 L70 70 Q84 165 64 260Z'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-160 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-125 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-90 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-55 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(-20 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(15 66 68)'/%3E%3Cellipse cx='106' cy='68' rx='42' ry='9' transform='rotate(160 66 68)'/%3E%3Ccircle cx='60' cy='80' r='7'/%3E%3Ccircle cx='72' cy='82' r='7'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 260px 260px;
+    }
+
+    html[data-theme='winter'] {
+      background-color: #e3f0fc;
+      background-image:
+        radial-gradient(circle at 18% 22%, #ffffff 0 2px, transparent 3px),
+        radial-gradient(circle at 72% 58%, #ffffff 0 2.5px, transparent 3.5px),
+        radial-gradient(circle at 44% 84%, #ffffff 0 2px, transparent 3px),
+        linear-gradient(180deg, #f2f8ff 0%, #d3e6f7 100%);
+      background-size: 150px 150px, 210px 210px, 130px 130px, 100% 100%;
+    }
+
+    html[data-theme='classic'] {
+      background-color: #f4f6f8;
+    }
+
+    html[data-theme='paper'] {
+      background-color: #f5ecd9;
+      background-image: linear-gradient(180deg, #f8f0de 0%, #eee0c4 100%);
+    }
+
+    html[data-theme] body {
+      background: transparent;
+    }
+
+    .theme-select {
+      min-height: 44px;
+      padding: 6px 10px;
+      font-family: inherit;
+      touch-action: manipulation;
+    }
+
     @media (max-width: 520px) {
       .action-row { grid-template-columns: repeat(3, 1fr); }
       .keypad { grid-template-columns: repeat(5, 1fr); }
@@ -486,6 +527,12 @@
       <div class="keypad" id="keypad"></div>
 
       <div class="utility-row">
+        <select class="mini-btn theme-select" id="themeSelect" aria-label="Background theme">
+          <option value="phuket">Phuket Palms</option>
+          <option value="winter">Winter Wonderland</option>
+          <option value="classic">Classic</option>
+          <option value="paper">Warm Paper</option>
+        </select>
         <button class="mini-btn" id="btnClearNotes">Clear Notes Only</button>
         <button class="mini-btn" id="btnSaveCP">Set Checkpoint</button>
         <button class="mini-btn" id="btnLoadCP" disabled>Revert Checkpoint</button>
@@ -1132,6 +1179,40 @@
       loadPrefs();
       if (!loadGame(state.diff)) newGame(state.diff);
       else renderAll();
+      const THEMES = {
+        phuket: 'Phuket Palms',
+        winter: 'Winter Wonderland',
+        classic: 'Classic',
+        paper: 'Warm Paper'
+      };
+      const DEFAULT_THEME = 'phuket';
+
+      function applyTheme(name) {
+        const theme = THEMES[name] ? name : DEFAULT_THEME;
+        document.documentElement.dataset.theme = theme;
+        el('themeSelect').value = theme;
+      }
+
+      function loadTheme() {
+        try {
+          return localStorage.getItem(STORAGE_PREFIX + 'theme');
+        } catch {
+          return null;
+        }
+      }
+
+      function saveTheme(name) {
+        try {
+          localStorage.setItem(STORAGE_PREFIX + 'theme', name);
+        } catch {}
+      }
+
+      applyTheme(loadTheme());
+      el('themeSelect').addEventListener('change', e => {
+        applyTheme(e.target.value);
+        saveTheme(e.target.value);
+      });
+
       state.greetingOpen = GREETING_MESSAGE.enabled && !isGreetingDismissed();
       renderGreeting();
       startTimer();
