@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Car Park" />
+<title>Car Park</title>
+<meta name="theme-color" content="#8fd16f" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd16f; overscroll-behavior: none; touch-action: none;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, "Segoe UI", Roboto, sans-serif; color: #24324a; }
+#game, #win > svg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.veh { cursor: pointer; }
+.round { position: fixed; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; touch-action: none; }
+.round svg { width: 58%; height: 58%; pointer-events: none; }
+#restart { left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top)); width: clamp(54px, 9vmin, 84px); height: clamp(54px, 9vmin, 84px); background: #fff; box-shadow: 0 4px 0 #5fa044; }
+#gear { right: calc(14px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); width: 48px; height: 48px; background: conic-gradient(#24324a var(--hold, 0%), #ffffff88 0); }
+#gear i { width: 38px; height: 38px; border-radius: 50%; background: #c9eab8; display: grid; place-items: center; pointer-events: none; }
+#gear i svg { width: 24px; height: 24px; }
+#tip { position: fixed; right: 72px; top: calc(22px + env(safe-area-inset-top)); background: #24324a; color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 15px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#tip.on { opacity: 1; }
+#win { position: fixed; inset: 0; visibility: hidden; opacity: 0; transition: opacity .35s, visibility 0s .35s; }
+#win.on { visibility: visible; opacity: 1; transition: opacity .35s; }
+#winBtns { position: fixed; left: 0; right: 0; bottom: calc(4vh + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 36px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+#winBtns.on { opacity: 1; pointer-events: auto; }
+#winBtns .round { position: static; }
+#next { width: clamp(110px, 21vmin, 190px); height: clamp(110px, 21vmin, 190px); background: #1f9d55; box-shadow: 0 8px 0 #13703a; animation: pulse 1.6s ease-in-out infinite; }
+#again { width: clamp(70px, 12vmin, 110px); height: clamp(70px, 12vmin, 110px); background: #fff; box-shadow: 0 6px 0 #9aa7b8; }
+@keyframes pulse { 50% { transform: scale(1.07); } }
+@keyframes arrow { 50% { transform: translateX(14px); } }
+.arrow { animation: arrow 1.4s ease-in-out infinite; }
+@keyframes ring { 50% { opacity: .25; } }
+.ring { animation: ring 1.4s ease-in-out infinite; }
+@keyframes tapHand { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-10px, -14px); } }
+.hand { animation: tapHand 1.1s ease-in-out infinite; pointer-events: none; }
+@keyframes floaty { from { transform: translateY(0); } to { transform: translateY(-16px); } }
+.balloon { cursor: pointer; }
+.balloon > g { animation: floaty 1.8s ease-in-out infinite alternate; }
+#settings { position: fixed; inset: 0; background: #24324acc; display: none; place-items: center; padding: 16px; touch-action: auto; }
+#settings.on { display: grid; }
+.panel { background: #fff; border-radius: 22px; padding: 22px; width: min(620px, 100%); max-height: 92vh; overflow: auto; touch-action: pan-y; }
+.panel h1 { font-size: 22px; margin: 0 0 12px; }
+.panel h2 { font-size: 16px; margin: 20px 0 8px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; font-size: 17px; border-bottom: 1px solid #e6ebf1; }
+.panel button { font: inherit; font-weight: 600; min-height: 44px; border: 2px solid #c9d3df; background: #fff; color: #24324a; border-radius: 12px; padding: 6px 16px; cursor: pointer; }
+.panel button.sel { background: #1c62c4; border-color: #1c62c4; color: #fff; }
+.seg { display: flex; gap: 6px; }
+#levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 8px; }
+#levels button { padding: 0; }
+#levels button.done:not(.sel) { background: #dff5e6; border-color: #8fcda6; }
+.panel p { font-size: 15px; line-height: 1.45; color: #4c5a6e; margin: 10px 0 0; }
+.foot { display: flex; justify-content: flex-end; margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { .arrow, .ring, .hand, #next, .balloon > g { animation: none; } }
+</style>
+</head>
+<body>
+<svg id="game" viewBox="-60 -60 740 720" aria-label="Car park"></svg>
+<button id="restart" class="round" aria-label="Start this car park again"></button>
+<button id="gear" class="round" aria-label="Grown-ups: press and hold"><i></i></button>
+<div id="tip">Grown-ups: press and hold</div>
+
+<div id="win">
+  <svg id="scene" viewBox="0 0 1000 750" preserveAspectRatio="xMidYMax slice"></svg>
+  <div id="winBtns">
+    <button id="again" class="round" aria-label="Play again"></button>
+    <button id="next" class="round" aria-label="Next car park"></button>
+  </div>
+</div>
+
+<div id="settings" role="dialog" aria-label="Grown-ups">
+  <div class="panel">
+    <h1>Grown-ups</h1>
+    <div class="row"><span>Sounds</span><div class="seg" data-set="sound"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <div class="row"><span>Voice at the end</span><div class="seg" data-set="voice"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <div class="row"><span>Helping hand</span><div class="seg" data-set="hint"><button data-v="6">Quick</button><button data-v="15">Slow</button><button data-v="0">Off</button></div></div>
+    <div class="row"><span>Balloons</span><div class="seg" data-set="balloons"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <h2>Choose a car park (easy to hard)</h2>
+    <div id="levels"></div>
+    <p>Tap a car and it drives by itself, or slide it with a finger. To keep the iPad inside this game, turn on Guided Access in iPad Settings, Accessibility.</p>
+    <div class="foot"><button id="closeSettings" class="sel">Back to game</button></div>
+  </div>
+</div>
+
+<script>
+/* Each level is 6 rows of 6. A = the red car, which leaves on the right of row 3. Dots are empty. */
+const LEVELS = [
+  '..............AA....................',
+  '.............AA......C.....CB.....B.',
+  '..........B..AA.B.....B.............',
+  '..........B...AAB....C.....C........',
+  '...D.....D..AA...B.....BCC...B......',
+  '.....C.....C.AA..C........BEE...BDD.',
+  '...........BAA...B.....B...CCC......',
+  '.........C..AABC..D.B...D.....D.....',
+  '....DD......AAB..C.EB..C.E..........',
+  '.B.E...B.E.C.AA..C.....C.........DDD',
+  'D.....DCCC.E.AAB.E...B.E..F.....F...',
+  'BB.FFC..GG.C.AA..C....EE......DDD...',
+  '..........ECAAB.EC..B..D.....D......',
+  '....E....BE.AA.B.F...B.FDD......CCC.',
+  '...C.....C.DAA.CED....E.BFF.E.B.....',
+  '..........F.AACEF.DBCE..DB..G.D...G.',
+  '.GG..B...E.BAACE..FFCE....C......DD.',
+  'FE.DDGFE..BGAA..BGC.....C.....C..HHH',
+  '....B..DDFB..AAFB....CCC..GG.....EE.',
+  '.B.C...B.CE..AA.E...G.E.F.G.DDF.....',
+  '.GD....GD.B.AAHCB...HC....EE....FFF.',
+  '....G..HHDG..AADF....EF...CEF...CBB.',
+  '.D.....DHHGGBAA..EB....E..FF.C.....C',
+  '..CCDD...H.FAAGH.F.EGHBB.E..........',
+  'FFFG....IG..AAIGH.CCC.H.DD..B.EE..B.',
+  'GHDDI.GH.BI.AACBI.EEC.....C.FF......',
+  '...BHH.EEBF.GAAIF.G..I...DCC...D....',
+  '.HHFB....FBG.AAFIGC...IGC.DDI.C..EEE',
+  '..DDDFCCCGJF.AAGJF.BBBII.HHHE.....E.',
+  '.F....GF.IDDGAAIEH...IEH..BCCH..B...',
+  '....IHCCBBIH.AAG.HFFJGEE..J.DD......',
+  '...E.....EBBAACIDH.GCIDH.GC.FJ....FJ',
+  'DD..EF..HCEFAAHCEJ..GC.J.IG....IG.BB',
+  '..H.....HJ.IAA.JCIEE.GCI...GFF.DDBBB',
+  'GGG..I..D..IAAD..BJEEE.BJ..FFFJCCHHH',
+  'FGG...F.JIBDAAJIBD.HHIB...KCCE..K..E',
+  '....JG..B.JGAAB..G.DFFCC.DHHII.KKEEE',
+  '..KKHHEEED..BAADFJB...FJC.GGGIC....I',
+  '.D.C..JD.CE.JAA.E.JGBBEF.GHIIF.GHKKK',
+  '..JIIL..JCGLAA.CGE..DFFE..DB.E.HHBKK'
+];
+
+/*SOLVER-START*/
+const N = 6, EXIT = 4;
+function parseLevel(s) {
+  const cells = {};
+  [...s].forEach((c, i) => { if (c !== '.') (cells[c] = cells[c] || []).push(i); });
+  return Object.keys(cells).sort().map(id => {
+    const a = cells[id], h = a[1] === a[0] + 1;
+    const r = Math.floor(a[0] / N), c = a[0] % N;
+    return { id, h, len: a.length, lane: h ? r : c, pos: h ? c : r };
+  });
+}
+function gridOf(vs, ps) {
+  const g = new Int8Array(N * N).fill(-1);
+  vs.forEach((v, i) => { for (let k = 0; k < v.len; k++) g[v.h ? v.lane * N + ps[i] + k : (ps[i] + k) * N + v.lane] = i; });
+  return g;
+}
+/* How far vehicle i can slide: [lowest, highest] position. */
+function rangeOf(vs, ps, i, g = gridOf(vs, ps)) {
+  const v = vs[i], at = p => g[v.h ? v.lane * N + p : p * N + v.lane];
+  let lo = ps[i], hi = ps[i];
+  while (lo > 0 && at(lo - 1) === -1) lo--;
+  while (hi + v.len < N && at(hi + v.len) === -1) hi++;
+  return [lo, hi];
+}
+function neighbours(vs, ps) {
+  const g = gridOf(vs, ps), out = [];
+  vs.forEach((v, i) => {
+    const [lo, hi] = rangeOf(vs, ps, i, g);
+    for (let p = lo; p <= hi; p++) if (p !== ps[i]) { const q = ps.slice(); q[i] = p; out.push([i, p, q]); }
+  });
+  return out;
+}
+/* Moves needed to get out, for every arrangement reachable from the start. */
+function solveAll(vs, start, cap = 1e9) {
+  const seen = new Map([[start.join(''), start]]), list = [start];
+  for (let k = 0; k < list.length; k++) {
+    for (const [, , q] of neighbours(vs, list[k])) { const key = q.join(''); if (!seen.has(key)) { seen.set(key, q); list.push(q); } }
+    if (list.length > cap) return null;
+  }
+  const dist = new Map(), queue = list.filter(p => p[0] === EXIT);
+  queue.forEach(p => dist.set(p.join(''), 0));
+  for (let k = 0; k < queue.length; k++) {
+    const d = dist.get(queue[k].join(''));
+    for (const [, , q] of neighbours(vs, queue[k])) { const key = q.join(''); if (!dist.has(key)) { dist.set(key, d + 1); queue.push(q); } }
+  }
+  return dist;
+}
+/*SOLVER-END*/
+
+const $ = id => document.getElementById(id);
+const game = $('game');
+
+/* ---------- saved choices ---------- */
+const KEY = 'carpark_v1';
+const save = { level: 0, done: [], sound: true, voice: true, hint: 6, balloons: true };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!(save.level >= 0 && save.level < LEVELS.length)) save.level = 0;
+if (!Array.isArray(save.done)) save.done = [];
+function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+
+/* ---------- sounds, made on the device ---------- */
+let ac;
+function wake() {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {}
+}
+function tone(f, t, d, type = 'sine', vol = .15, f2) {
+  if (!save.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+  g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .02); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
+}
+const sfx = {
+  drive: () => tone(95, 0, .32, 'triangle', .28, 170),
+  park: () => tone(210, 0, .09, 'sine', .16, 140),
+  beep: () => { tone(430, 0, .13, 'triangle', .16); tone(430, .18, .18, 'triangle', .16); },
+  out: () => tone(90, 0, 1.1, 'triangle', .3, 260),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .14, .35, 'sine', .16)),
+  pop: () => tone(700, 0, .1, 'sine', .2, 220)
+};
+function say(text) {
+  if (!save.voice || !('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .85; speechSynthesis.speak(u); } catch (e) {}
+}
+
+/* ---------- drawings ---------- */
+const R = (x, y, w, h, r, f, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${more}/>`;
+const C = (x, y, r, f, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${more}/>`;
+const E = (x, y, rx, ry, f, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${more}/>`;
+const P = (d, f, more = '') => `<path d="${d}" fill="${f}" ${more}/>`;
+const L = (d, s, w, more = '') => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+
+const FACE = C(-11, -3, 4.5, '#24324a') + C(11, -3, 4.5, '#24324a');
+const SMILE = L('M-9 15Q0 23 9 15', '#24324a', 3);
+const ANIMALS = [
+  ['puppy', E(-29, -2, 11, 22, '#8a5a34') + E(29, -2, 11, 22, '#8a5a34') + C(0, 0, 30, '#e3b07a') + E(0, 12, 16, 12, '#fbe9d2') + FACE + E(0, 6, 6, 4.5, '#24324a') + SMILE],
+  ['bunny', E(-12, -38, 8, 24, '#eef0f5') + E(12, -38, 8, 24, '#eef0f5') + E(-12, -36, 4, 16, '#f5a9b8') + E(12, -36, 4, 16, '#f5a9b8') + C(0, 0, 29, '#eef0f5') + FACE + E(0, 7, 4.5, 3.5, '#e8748c') + SMILE],
+  ['bear', C(-23, -22, 11, '#7a4a2a') + C(23, -22, 11, '#7a4a2a') + C(0, 0, 30, '#9a6239') + E(0, 11, 15, 12, '#e8c8a0') + FACE + E(0, 6, 6, 4.5, '#24324a') + SMILE],
+  ['cat', P('M-28 -8L-26 -38L-6 -26Z', '#f0963c') + P('M28 -8L26 -38L6 -26Z', '#f0963c') + C(0, 0, 29, '#f7a94f') + FACE + E(0, 6, 4, 3, '#e0607a') + SMILE + L('M-20 8L-34 5M-20 13L-34 15M20 8L34 5M20 13L34 15', '#8c5117', 2)],
+  ['lion', C(0, 0, 37, '#c9742a') + C(0, 2, 27, '#f8cf6a') + FACE + E(0, 7, 6, 4, '#7a4216') + SMILE],
+  ['frog', C(-15, -24, 12, '#58b368') + C(15, -24, 12, '#58b368') + C(-15, -25, 7, '#fff') + C(15, -25, 7, '#fff') + C(-15, -25, 4, '#24324a') + C(15, -25, 4, '#24324a') + E(0, 2, 31, 27, '#58b368') + L('M-15 8Q0 22 15 8', '#24324a', 3)]
+];
+const animal = (n, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${ANIMALS[n][1]}</g>`;
+
+/* Vehicles seen from above, drawn driving right, in a box 100 tall. */
+const wheels = w => [34, w - 62].map(x => R(x, 7, 30, 12, 5, '#1d2530') + R(x, 81, 30, 12, 5, '#1d2530')).join('');
+const lamps = w => E(w - 13, 28, 5, 8, '#fff3b0') + E(w - 13, 72, 5, 8, '#fff3b0') + R(9, 22, 6, 13, 3, '#d9485a') + R(9, 65, 6, 13, 3, '#d9485a');
+const GLASS = '#bfe3f5';
+function body(w, col, dark) { return R(9, 16, w - 18, 72, 24, dark) + R(9, 12, w - 18, 72, 24, col); }
+function cabin(w) { return R(50, 21, w - 108, 54, 15, GLASS) + R(66, 21, w - 144, 54, 9, '#ffffff66'); }
+const SMALL = [
+  w => wheels(w) + body(w, '#3b82e0', '#265fae') + cabin(w) + lamps(w),
+  w => wheels(w) + body(w, '#ffce3a', '#d49d10') + cabin(w) + R(86, 32, 26, 32, 5, '#24324a') + R(91, 38, 16, 20, 3, '#ffce3a') + lamps(w),
+  w => wheels(w) + body(w, '#8b5fd0', '#6540a3') + cabin(w) + lamps(w),
+  w => wheels(w) + body(w, '#f7f9fc', '#b9c4d2') + R(28, 42, w - 56, 12, 0, '#2f6fd0') + cabin(w) + R(92, 24, 14, 24, 5, '#3b82e0') + R(92, 48, 14, 24, 5, '#f4a63a') + lamps(w),
+  w => wheels(w) + body(w, '#2fb3a3', '#1d8377') + cabin(w) + lamps(w),
+  w => wheels(w) + body(w, '#ff9ec4', '#d96f9b') + R(24, 22, 104, 52, 12, '#fff') + P('M58 48L100 38L100 58Z', '#d99a4e') + C(106, 48, 14, '#ffd1e3') + C(98, 41, 7, '#fff3b0') + R(140, 22, 18, 52, 8, GLASS) + lamps(w)
+];
+const LONG = [
+  w => wheels(w) + R(9, 16, w - 18, 72, 16, '#c96a12') + R(9, 12, w - 18, 72, 16, '#f58b2a') + [30, 78, 126, 174].map(x => R(x, 24, 36, 48, 7, '#ffd6a8')).join('') + R(w - 56, 20, 24, 56, 8, GLASS) + lamps(w),
+  w => wheels(w) + R(200, 16, 91, 72, 20, '#2b7d45') + R(200, 12, 91, 72, 20, '#3fa85f') + R(242, 20, 22, 56, 8, GLASS) + R(9, 12, 196, 76, 8, '#7b5130') + [20, 37, 54].map(y => R(16, y, 182, 15, 7, '#c08a55') + C(24, y + 7.5, 5, '#e7c49a')).join('') + E(w - 13, 28, 5, 8, '#fff3b0') + E(w - 13, 72, 5, 8, '#fff3b0'),
+  w => wheels(w) + R(200, 16, 91, 72, 20, '#2a5fae') + R(200, 12, 91, 72, 20, '#4a8be0') + R(242, 20, 22, 56, 8, GLASS) + R(9, 12, 196, 76, 10, '#55637a') + R(18, 20, 178, 60, 8, '#e9c77d') + E(70, 48, 38, 20, '#f4dca2') + E(140, 52, 34, 18, '#f4dca2') + E(w - 13, 28, 5, 8, '#fff3b0') + E(w - 13, 72, 5, 8, '#fff3b0')
+];
+function hero(n) {
+  const w = 200;
+  return wheels(w) + body(w, '#e5303f', '#a81a28') + R(40, 20, 106, 56, 18, '#7a1420') + R(140, 20, 16, 56, 7, GLASS) + lamps(w) + animal(n, 92, n === 1 ? 54 : 49, n === 1 ? .88 : .95);
+}
+
+const tree = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${E(4, 8, 46, 44, '#6fb351')}${C(0, 0, 42, '#3f9a4d')}${C(-12, -12, 20, '#5cb565')}</g>`;
+const ICON_AGAIN = '<svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M8 2.5L7 7l4.6.9" fill="none" stroke="#24324a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_NEXT = '<svg viewBox="0 0 24 24"><path d="M3 12h16M12 4.5l7.5 7.5-7.5 7.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_GEAR = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="#24324a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+$('restart').innerHTML = $('again').innerHTML = ICON_AGAIN;
+$('next').innerHTML = ICON_NEXT;
+$('gear').firstElementChild.innerHTML = ICON_GEAR;
+
+/* ---------- the car park ---------- */
+let vs, ps, dist, nodes, busy, drag, who, hintTimer, token = 0;
+const keyOf = p => p.join('');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function place(i, p) {
+  const v = vs[i];
+  nodes[i].setAttribute('transform', v.h ? `translate(${p * 100} ${v.lane * 100})` : `translate(${v.lane * 100} ${p * 100})`);
+}
+function art(v, i, count) {
+  if (i === 0) return hero(who);
+  const w = v.len * 100, set = v.len === 3 ? LONG : SMALL;
+  const inner = set[count % set.length](w);
+  if (v.h) return v.lane % 2 ? `<g transform="rotate(180 ${w / 2} 50)">${inner}</g>` : inner;
+  return v.lane % 2 ? `<g transform="translate(100 0) rotate(90)">${inner}</g>` : `<g transform="translate(0 ${w}) rotate(-90)">${inner}</g>`;
+}
+function startLevel(n) {
+  token++;
+  save.level = n; store();
+  vs = parseLevel(LEVELS[n]); ps = vs.map(v => v.pos);
+  dist = solveAll(vs, ps);
+  who = n % ANIMALS.length; busy = false; drag = null;
+  let bays = '';
+  for (let k = 1; k < N; k++) bays += `M${k * 100} 8V592M8 ${k * 100}H592`;
+  game.innerHTML =
+    R(-3000, -3000, 6600, 6600, 0, '#8fd16f') +
+    tree(-125, 190) + tree(-150, 420, .8) + tree(740, 90, .8) + tree(760, 450) + tree(-120, 600, .9) +
+    tree(90, -170) + tree(420, -190, .8) + tree(130, 775, .9) + tree(520, 790) +
+    R(600, 192, 3000, 116, 0, '#56606f') + L('M660 250H3600', '#fff', 7, 'stroke-dasharray="34 30" opacity=".8"') +
+    R(-26, -26, 652, 652, 30, '#e9edf2') + R(-26, 604, 652, 22, 11, '#c3ccd8') +
+    R(-6, -6, 612, 612, 14, '#6b7686') + R(600, 196, 34, 108, 0, '#6b7686') +
+    L(bays, '#8d98a8', 4, 'stroke-dasharray="14 16"') +
+    `<g class="arrow" style="pointer-events:none">${P('M528 226h28v-22l44 46-44 46v-22h-28z', '#7ee29a')}</g>` +
+    `<g id="ringHolder"></g>` +
+    vs.map((v, i) => `<g class="veh" data-i="${i}"></g>`).join('') +
+    `<g id="gate"><g id="gatePole">${R(608, 190, 16, 118, 8, '#fff', 'stroke="#c3ccd8" stroke-width="2"')}${[206, 242, 278].map(y => R(609, y, 14, 18, 0, '#f0702a')).join('')}</g>${C(616, 190, 17, '#24324a')}${C(616, 190, 7, '#ffce3a')}</g>` +
+    `<g id="handHolder" style="pointer-events:none"></g>`;
+  nodes = [...game.querySelectorAll('.veh')];
+  let s = n, l = n;
+  vs.forEach((v, i) => {
+    const box = v.h ? [v.len * 100, 100] : [100, v.len * 100];
+    nodes[i].innerHTML = `<g class="inner">${R(0, 0, box[0], box[1], 0, 'transparent')}${art(v, i, v.len === 3 ? l++ : s++)}</g>`;
+    place(i, ps[i]);
+  });
+  $('win').classList.remove('on'); $('winBtns').classList.remove('on');
+  armHint();
+}
+
+function tween(ms, step) {
+  return new Promise(done => {
+    const t0 = performance.now();
+    (function f(t) {
+      const k = Math.min(1, Math.max(0, (t - t0) / ms));
+      step(k);
+      k < 1 ? requestAnimationFrame(f) : done();
+    })(t0);
+  });
+}
+const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+
+async function driveTo(i, from, to) {
+  const my = token;
+  busy = true; sfx.drive();
+  await tween(220 + Math.abs(to - from) * 110, k => { if (my === token) place(i, from + (to - from) * ease(k)); });
+  if (my !== token) return;
+  await settle(i, to);
+}
+async function settle(i, to) {
+  ps[i] = to; place(i, to);
+  if (i === 0 && to === EXIT) return leave();
+  sfx.park(); armHint();
+  const my = token;
+  busy = true; await sleep(120); if (my === token) busy = false; /* swallows accidental double taps */
+}
+function wiggle(i) {
+  const el = nodes[i].firstElementChild, v = vs[i], my = token;
+  tween(420, k => { if (my === token) { const d = Math.sin(k * Math.PI * 5) * 7 * (1 - k); el.setAttribute('transform', v.h ? `translate(${d} 0)` : `translate(0 ${d})`); } });
+}
+
+/* A tap drives the car the most useful way, so every car park can be finished by tapping alone. */
+function tap(i) {
+  const [lo, hi] = rangeOf(vs, ps, i), now = dist.get(keyOf(ps));
+  let best = -1, bestD = Infinity;
+  for (let p = lo; p <= hi; p++) {
+    if (p === ps[i]) continue;
+    const q = ps.slice(); q[i] = p;
+    const d = dist.get(keyOf(q));
+    if (d < bestD || (d === bestD && Math.abs(p - ps[i]) < Math.abs(best - ps[i]))) { best = p; bestD = d; }
+  }
+  if (i === 0 && bestD >= now) best = -1; /* red car stays put until the move helps */
+  if (best < 0) {
+    sfx.beep(); wiggle(i);
+    if (i === 0) { const b = gridOf(vs, ps)[vs[0].lane * N + hi + 2]; if (b > 0) setTimeout(wiggle, 380, b); }
+    armHint();
+    return;
+  }
+  driveTo(i, ps[i], best);
+}
+
+function toBoard(e) { const m = game.getScreenCTM(); return [(e.clientX - m.e) / m.a / 100, (e.clientY - m.f) / m.d / 100]; }
+game.addEventListener('pointerdown', e => {
+  wake();
+  if (busy || drag) return;
+  const g = e.target.closest('.veh'); if (!g) return;
+  const i = +g.dataset.i, [lo, hi] = rangeOf(vs, ps, i), [x, y] = toBoard(e);
+  clearHint();
+  drag = { id: e.pointerId, i, lo, hi, at: vs[i].h ? x : y, from: ps[i], p: ps[i], far: 0 };
+  try { game.setPointerCapture(e.pointerId); } catch (_) {}
+});
+game.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const [x, y] = toBoard(e), d = (vs[drag.i].h ? x : y) - drag.at;
+  drag.far = Math.max(drag.far, Math.abs(d));
+  if (drag.far < .2) return;
+  drag.p = Math.min(drag.hi, Math.max(drag.lo, drag.from + d));
+  place(drag.i, drag.p);
+  if (drag.i === 0 && drag.p > EXIT - .15) { drag = null; ps[0] = EXIT; leave(); }
+});
+function drop(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { i, p, from, far } = drag; drag = null;
+  if (far < .2) { if (e.type === 'pointerup') tap(i); else { place(i, from); armHint(); } return; }
+  const to = p > from ? Math.floor(p + .65) : Math.ceil(p - .65); /* a small slide is enough */
+  const my = token; busy = true;
+  tween(110, k => { if (my === token) place(i, p + (to - p) * k); }).then(() => { if (my === token) settle(i, to); });
+}
+game.addEventListener('pointerup', drop);
+game.addEventListener('pointercancel', drop);
+
+/* ---------- helping hand ---------- */
+function clearHint() {
+  clearTimeout(hintTimer);
+  if ($('ringHolder')) { $('ringHolder').innerHTML = ''; $('handHolder').innerHTML = ''; }
+}
+function nextHelpful() {
+  const now = dist.get(keyOf(ps));
+  return neighbours(vs, ps).find(([, , q]) => dist.get(keyOf(q)) < now);
+}
+function armHint() {
+  clearHint();
+  if (!save.hint) return;
+  hintTimer = setTimeout(() => {
+    if (busy || drag || $('settings').classList.contains('on')) return;
+    const m = nextHelpful(); if (!m) return;
+    const v = vs[m[0]], p = ps[m[0]], x = (v.h ? p : v.lane) * 100, y = (v.h ? v.lane : p) * 100;
+    const w = v.h ? v.len * 100 : 100, h = v.h ? 100 : v.len * 100;
+    $('ringHolder').innerHTML = R(x - 3, y - 3, w + 6, h + 6, 28, '#fff59a', 'class="ring"');
+    $('handHolder').innerHTML = `<g transform="translate(${x + w / 2 + 6} ${y + h / 2 + 8})"><g class="hand">${P('M-9 0a10 10 0 0 1 20 0v34l30 7q12 4 11 17l-4 30q-2 14-16 14H6q-9 0-15-9l-24-27q-8-10 1-16 8-5 17 3l6 6z', '#ffe2c4', 'stroke="#24324a" stroke-width="5" stroke-linejoin="round"')}</g></g>`;
+  }, save.hint * 1000);
+}
+
+/* ---------- driving out and arriving ---------- */
+const PLACES = [
+  ['at the beach', R(0, 0, 1000, 460, 0, '#aee3fa') + C(820, 120, 62, '#ffd84d') + R(0, 350, 1000, 120, 0, '#3aa7d8') + L('M60 385q25-16 50 0t50 0M420 400q25-16 50 0t50 0M760 385q25-16 50 0t50 0', '#d8f2fc', 7) + R(0, 440, 1000, 320, 0, '#f6dea0') +
+    L('M730 300L760 490', '#8a5a34', 11) + P('M600 330Q650 200 750 232Q850 250 868 372L734 346Z', '#f4655f') + P('M680 343Q690 240 750 232Q800 270 800 358L734 346Z', '#fff') + P('M850 490h74l-10 -44h-54z', '#3b82e0') + P('M780 492q40-52 80 0z', '#e6c476')],
+  ['at the playground', R(0, 0, 1000, 460, 0, '#bfe8fb') + C(150, 120, 55, '#ffd84d') + R(0, 430, 1000, 330, 0, '#9bd67c') +
+    L('M640 490V250M700 490V250', '#8b5fd0', 14) + [300, 350, 400, 450].map(y => L(`M640 ${y}H700`, '#8b5fd0', 9)).join('') + R(628, 236, 90, 16, 6, '#ffce3a') + P('M610 190L672 130L736 190Z', '#f58b2a') + L('M630 190V240M716 190V240', '#f58b2a', 10) + L('M716 250Q790 290 820 420Q834 482 910 484', '#3b82e0', 30) + L('M500 490L450 250H590', '#2fb3a3', 12) + L('M500 250V400M550 250V400', '#55637a', 5) + R(488, 398, 74, 12, 5, '#f58b2a')],
+  ['at the ice cream shop', R(0, 0, 1000, 460, 0, '#c8ecfb') + C(140, 130, 55, '#ffd84d') + R(0, 430, 1000, 330, 0, '#9bd67c') +
+    R(610, 240, 300, 250, 10, '#fff4e6') + [0, 1, 2, 3, 4, 5].map(k => P(`M${600 + k * 53.5} 220h53.5v60a26.7 26.7 0 0 1-53.5 0z`, k % 2 ? '#fff' : '#ff8fb5')).join('') + R(650, 330, 130, 80, 8, GLASS) + R(810, 340, 70, 150, 8, '#b5713a') + P('M720 205L760 100L800 205Z', '#d99a4e', 'transform="rotate(180 760 150)"') + C(735, 85, 32, '#ffb3cf') + C(785, 85, 32, '#a5e0c8') + C(760, 52, 32, '#fff3c4')],
+  ['home', R(0, 0, 1000, 460, 0, '#c8ecfb') + C(160, 120, 55, '#ffd84d') + R(0, 430, 1000, 330, 0, '#9bd67c') +
+    R(820, 110, 42, 110, 4, '#b65f45') + R(620, 250, 280, 240, 8, '#ffe9b8') + P('M585 262L760 120L935 262Z', '#3b82e0') + R(725, 360, 76, 130, 10, '#2fa36b') + C(785, 428, 6, '#ffce3a') + R(645, 300, 62, 62, 6, GLASS, 'stroke="#fff" stroke-width="8"') + R(818, 300, 62, 62, 6, GLASS, 'stroke="#fff" stroke-width="8"')],
+  ['at the farm', R(0, 0, 1000, 460, 0, '#c8ecfb') + C(150, 120, 55, '#ffd84d') + P('M0 430Q250 330 520 430T1000 410V760H0Z', '#9bd67c') +
+    R(640, 260, 240, 230, 4, '#c8453f') + P('M620 268L680 170L760 130L840 170L900 268Z', '#8a5a34') + R(705, 350, 110, 140, 4, '#fff') + L('M712 357L808 483M808 357L712 483', '#c8453f', 10) + C(760, 220, 24, '#fff3c4') +
+    E(530, 440, 46, 34, '#fff') + C(488, 420, 20, '#5a4a42') + C(484, 416, 3.5, '#fff') + L('M512 468V492M548 468V492', '#5a4a42', 9)]
+];
+function sideCar(n) {
+  return P('M-150 -18Q-152 -62 -104 -68H-62L-50 -30H52L74 -66H84L78 -56Q146 -54 152 -18V8Q152 20 138 20H-136Q-150 20 -150 8Z', '#e5303f') + L('M52 -32L82 -104', '#9fd0e6', 9) + animal(n, -4, -72, 1.25) + P('M-62 -44H60V-10H-62Z', '#e5303f') + R(-150, -4, 302, 12, 4, '#a81a28') + C(144, -26, 9, '#fff3b0') +
+    [-88, 90].map(x => C(x, 20, 34, '#1d2530') + C(x, 20, 16, '#dfe5ec')).join('');
+}
+function pop(el) {
+  if (!el || el.dataset.gone) return;
+  el.dataset.gone = 1; wake(); sfx.pop();
+  const c = el.querySelector('ellipse').getAttribute('fill'), g = el.firstElementChild;
+  g.style.animation = 'none';
+  g.innerHTML = [0, 1, 2, 3, 4, 5, 6, 7].map(k => `<g transform="rotate(${k * 45})">${E(0, -34, 6, 12, c)}</g>`).join('');
+  tween(380, k => { g.style.transform = `scale(${1 + k})`; g.style.opacity = 1 - k; }).then(() => el.remove());
+}
+$('scene').addEventListener('pointerdown', e => pop(e.target.closest('.balloon')));
+
+async function leave() {
+  const my = token;
+  busy = true; clearHint();
+  if (!save.done.includes(save.level)) save.done.push(save.level);
+  store();
+  const level = save.level;
+  sfx.out();
+  await tween(300, k => { if (my === token) $('gatePole').setAttribute('transform', `rotate(${-88 * ease(k)} 616 190)`); });
+  await tween(1000, k => { if (my === token) place(0, EXIT + 9 * k * k); });
+  if (my !== token) return;
+
+  const spot = PLACES[level % PLACES.length], cols = ['#f4655f', '#ffce3a', '#3b82e0', '#8b5fd0', '#2fb3a3', '#f58b2a'];
+  $('scene').innerHTML = spot[1] + R(-500, 490, 2000, 116, 0, '#56606f') + R(-500, 482, 2000, 12, 0, '#e9edf2') + L('M-480 550H1500', '#fff', 7, 'stroke-dasharray="40 34" opacity=".8"') +
+    `<g id="arriving">${sideCar(who)}</g>` +
+    (save.balloons ? [[330, 250], [420, 130], [540, 190], [250, 130], [480, 320], [600, 70]].map(([x, y], k) =>
+      `<g class="balloon" transform="translate(${x} ${y})"><g style="animation-delay:${-k * .5}s">${C(0, 0, 60, 'transparent')}${L('M0 46q-8 24 2 44', '#7c8798', 3)}${P('M-7 52L0 42L7 52Z', cols[k])}${E(0, 0, 36, 44, cols[k])}${E(-12, -16, 7, 11, '#ffffff88')}</g></g>`).join('') : '');
+  const car = $('arriving'), put = x => car.setAttribute('transform', `translate(${x} 538)`);
+  put(-200);
+  $('win').classList.add('on');
+  await tween(1500, k => { if (my === token) put(-200 + 600 * (1 - Math.pow(1 - k, 2))); });
+  if (my !== token) return;
+  sfx.win();
+  say(`Hooray! The ${ANIMALS[who][0]} is ${spot[0]}!`);
+  await sleep(900);
+  if (my === token) $('winBtns').classList.add('on');
+}
+
+/* ---------- buttons ---------- */
+function press(id, fn) { $(id).addEventListener('click', () => { wake(); fn(); }); }
+press('restart', () => startLevel(save.level));
+press('again', () => startLevel(save.level));
+press('next', () => startLevel((save.level + 1) % LEVELS.length));
+
+let hold, tipT;
+const gear = $('gear');
+function endHold() { if (hold) { cancelAnimationFrame(hold); hold = 0; gear.style.setProperty('--hold', '0%'); $('tip').classList.add('on'); clearTimeout(tipT); tipT = setTimeout(() => $('tip').classList.remove('on'), 1600); } }
+gear.addEventListener('pointerdown', () => {
+  const t0 = performance.now();
+  (function f() {
+    const k = (performance.now() - t0) / 1500;
+    gear.style.setProperty('--hold', Math.min(100, k * 100) + '%');
+    if (k >= 1) { hold = 0; gear.style.setProperty('--hold', '0%'); openSettings(); } else hold = requestAnimationFrame(f);
+  })();
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(t => gear.addEventListener(t, endHold));
+gear.addEventListener('contextmenu', e => e.preventDefault());
+
+function openSettings() { clearHint(); drawSettings(); $('settings').classList.add('on'); }
+function drawSettings() {
+  document.querySelectorAll('[data-set]').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === String(save[s.dataset.set]))));
+  $('levels').innerHTML = LEVELS.map((_, i) => `<button data-l="${i}" class="${i === save.level ? 'sel' : ''} ${save.done.includes(i) ? 'done' : ''}">${i + 1}</button>`).join('');
+}
+$('settings').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'closeSettings') { $('settings').classList.remove('on'); armHint(); }
+  else if (b.dataset.l) { $('settings').classList.remove('on'); startLevel(+b.dataset.l); }
+  else { save[b.parentNode.dataset.set] = JSON.parse(b.dataset.v); store(); drawSettings(); }
+});
+['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
+startLevel(save.level);
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
