@@ -264,7 +264,10 @@ const starsOf = (s, i) => save.stars[s + i] || 0;
 
 /* ---------- sound ---------- */
 let ac;
-function wake() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {} }
+function wake() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {} }
+/* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
+   'playback' keeps the sound on when the iPad is in silent mode. */
+['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, wake, true));
 function tone(f, t, d, type, vol, f2) {
   if (!save.sound || !ac) return;
   const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
@@ -272,8 +275,8 @@ function tone(f, t, d, type, vol, f2) {
   g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + d);
   o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
 }
-const click = () => tone(160, 0, .07, 'sine', .2, 90);
-const cheer = () => { tone(80, 0, .8, 'triangle', .25, 220); [440, 554, 659].forEach((f, i) => tone(f, .35 + i * .12, .4, 'sine', .11)); };
+const click = () => tone(400, 0, .09, 'sine', .3, 240);
+const cheer = () => { tone(200, 0, .8, 'triangle', .35, 560); [440, 554, 659].forEach((f, i) => tone(f, .35 + i * .12, .4, 'sine', .22)); };
 
 /* ---------- cars, from above, facing right in a box 100 tall ---------- */
 const R = (x, y, w, h, r, f, m = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${m}/>`;
