@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Car Park Pro",
+  "short_name": "Car Park Pro",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1f2226",
+  "theme_color": "#1f2226",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

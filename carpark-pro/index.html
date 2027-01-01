@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="Car Park Pro" />
+<title>Car Park Pro</title>
+<meta name="theme-color" content="#1f2226" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+:root { --bg: #1f2226; --panel: #2b2f35; --line: #434951; --text: #f1f2f4; --muted: #aab1bb; --paint: #f5c531; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
+button { font: inherit; font-weight: 600; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 48px; padding: 0 16px; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible { outline: 3px solid var(--paint); outline-offset: 2px; }
+.main { background: var(--paint); border-color: var(--paint); color: #1f2226; }
+#app { height: 100dvh; display: grid; gap: 14px; justify-content: center; align-content: center;
+  padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  --b: min(100vw - 32px, 100dvh - 250px, 900px); grid-template-columns: var(--b); grid-template-areas: "top" "board" "side"; }
+#top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#pick { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+#pick span, #pick small { white-space: nowrap; }
+#pick small { color: var(--muted); font-weight: 500; font-size: 15px; }
+#count { display: flex; gap: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+#count div { font-size: 13px; color: var(--muted); }
+#count b { display: block; font-size: 24px; line-height: 1.1; color: var(--text); }
+#board { grid-area: board; width: 100%; aspect-ratio: 680 / 640; display: block; overflow: hidden; border-radius: 14px; touch-action: none; }
+#side { grid-area: side; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#side .wide { display: none; }
+@media (orientation: landscape) {
+  #app { --b: min(100vw - 300px, (100dvh - 32px) * 1.0625, 1000px); grid-template-columns: var(--b) 230px; grid-template-rows: auto 1fr; grid-template-areas: "board top" "board side"; column-gap: 22px; }
+  #top { flex-direction: column; align-items: stretch; gap: 20px; }
+  #pick { justify-content: space-between; }
+  #count { text-align: left; justify-content: space-between; }
+  #side { grid-template-columns: 1fr; align-content: end; }
+  #side .wide { display: block; }
+}
+@media (orientation: landscape) and (max-height: 500px) { #side .wide { display: none; } #top { gap: 8px; } button { min-height: 44px; } }
+@media (max-width: 480px) and (orientation: portrait) { #pick small { display: none; } #count { gap: 14px; } #top button { padding: 0 12px; } }
+.veh { cursor: grab; }
+.dlg { position: fixed; inset: 0; background: #0f1113b8; display: none; place-items: center; padding: 16px; }
+.dlg.on { display: grid; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; width: min(600px, 100%); max-height: 94vh; overflow: auto; }
+.card h1 { margin: 0 0 6px; font-size: 24px; }
+.card p { margin: 0 0 18px; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.btns { display: flex; gap: 10px; margin-top: 20px; }
+.btns button { flex: 1; }
+#won .card { width: min(400px, 100%); text-align: center; }
+.stars { font-size: 46px; letter-spacing: 6px; color: var(--paint); line-height: 1.2; }
+.stars i { color: #59606a; font-style: normal; }
+#tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0; }
+#tabs button { padding: 0 4px; }
+#grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+#grid button { padding: 4px 0; min-height: 54px; line-height: 1.15; background: var(--bg); }
+#grid button.cur { outline: 2px solid var(--paint); }
+#grid span { display: block; font-size: 12px; color: var(--paint); letter-spacing: 1px; height: 14px; }
+.opts { display: flex; gap: 10px; margin-top: 16px; }
+.opts button { flex: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button id="pick"><span id="name"></span><small id="solved"></small></button>
+    <div id="count"><div><b id="moves">0</b>Moves</div><div><b id="best">0</b>Best possible</div><div id="timeBox"><b id="time">0:00</b>Time</div></div>
+  </div>
+  <svg id="board" viewBox="-20 -20 680 640" aria-label="Car park"></svg>
+  <div id="side">
+    <button id="how" class="wide">How to play</button>
+    <button id="undo">Undo</button><button id="reset">Start again</button><button id="hint">Hint</button>
+  </div>
+</div>
+<div id="won" class="dlg" role="dialog" aria-label="Solved"><div class="card">
+  <div class="stars" id="wonStars"></div><h1 id="wonTitle"></h1><p id="wonText"></p>
+  <div class="btns"><button id="replay">Try again</button><button id="next" class="main">Next puzzle</button></div>
+</div></div>
+<div id="menu" class="dlg" role="dialog" aria-label="Choose a puzzle"><div class="card">
+  <h1>Choose a puzzle</h1><div id="tabs"></div><div id="grid"></div>
+  <div class="opts"><button id="optTime"></button><button id="optSound"></button></div>
+  <div class="btns"><button id="menuHow">How to play</button><button id="menuClose" class="main">Back to puzzle</button></div>
+</div></div>
+<div id="help" class="dlg" role="dialog" aria-label="How to play"><div class="card">
+  <h1>How to play</h1>
+  <p>Get the red car out through the exit on the right. Slide the other cars out of its way. Each one only moves forwards and backwards.</p>
+  <p>One slide is one move, however far it goes. Three stars means you matched the best possible score without a hint. Two stars means you were close.</p>
+  <div class="btns"><button id="helpClose" class="main">Got it</button></div>
+</div></div>
+<script>
+/* Each puzzle is 6 rows of 6, then the fewest moves that solve it. A = the red car, which leaves on the right of row 3. */
+const SETS = {
+  Easy: [
+    ['B.GG..B..FJJDAAFLCD.KKLCEH.IIIEH..MM', 8],
+    ['.KKBBB..H..MAAHF.MEGLFJJEGL.I.DDCCI.', 8],
+    ['KBCCDDKBLL.IKBFAAIHHF..G.MMJJG.EE..G', 8],
+    ['LL.JMM.D.JBGIDAABGIHHCCGI.E...FFE.KK', 8],
+    ['.....HD.EEEHD..AAHG..FIIG..FCCG...BB', 8],
+    ['CCC..K.MLIIKGMLAABGMFFHBDDJ.HB..JEEE', 8],
+    ['.FFCKK.HHCL.AA.CLJ.DDDBJ..IIBG.EEEBG', 9],
+    ['BBH.....HEK.FAAEK.F.LEJJDDLCCM.GGIIM', 9],
+    ['CCJJJKEEMM.KAAG...H.GBBBH.IILLDDDFF.', 9],
+    ['CEEEJJC..DDFAA.H.F.G.H.F.G.III.G.BBB', 9],
+    ['..F.BB..FIII..AAE.....EHDDCCCH...GGG', 9],
+    ['CCCL.....LGG.HAABDJHIIBDJEEMBDJFFMKK', 9],
+    ['EH.DDDEHKKKIAAB..ILLB..GFMJJJGFMCCC.', 10],
+    ['FJJEE.FCHHB.FCAAB.GGGDB.L..DIIL..KKK', 10],
+    ['..BDDLMMBIFL.AAIFHGGGCCH..EEEH..KKJJ', 10],
+    ['HHHDDD...CCC...AAE.IIJJE...FBBGGGF..', 10],
+    ['I..LL.IKKFHHAABF..EMBDDGEMBJJGCCC..G', 10],
+    ['EFKKBBEF.IIIEAA.JGMH..JGMHD.JLM.DCCL', 10],
+    ['BM.CCCBM.FFKBAA.DKHHL.DKGGL.II..JJEE', 10],
+    ['..BBFE..MMFEAA.JHDKL.JHDKL.IIDKCCCGG', 11],
+    ['EI...CEI...CBIAA.CB.H...B.HFGGDDHF..', 11],
+    ['F.....F.C...AAC...G.CJIIGHHJDBGEEJDB', 11],
+    ['.BLLLFGB.HKFGAAHKFGJ.DDDCJ..I.CEE.I.', 11],
+    ['.EEEJ...CCJ..AABG..IIBG...FBDD..FHH.', 11],
+    ['..BKK...BCCCAAB...IJJHEEIF.H.D.FGGGD', 11]
+  ],
+  Medium: [
+    ['...FGGL..F..LMCAAHLMCJJHDKC.EIDKBBEI', 12],
+    ['..BBCCJJJILHAA.ILHM.EEKDMFFFKDM..GGG', 12],
+    ['..EBBB.GEMMI.GEAAILCCCHFLKKJHF...JDD', 12],
+    ['...JDDF..JLLFAAE..BBBEGHMMIIGH.KKKCC', 12],
+    ['EKK.JGEIIIJGEFAAJLMF.B.LMHDB...HDBCC', 13],
+    ['..FIII..FG...AAG...HEEJC.HB.JCDDB.JC', 13],
+    ['CCC.L..D..L.KDAALBKH.FFBGHEEEIGJJMMI', 13],
+    ['IIJJ.FH....FHAAC..GGBC..D.BC..DEEE..', 13],
+    ['.I....FIDDCCFJAAGB.JH.GB..HEE.KKH...', 14],
+    ['GGICCJK.IFFJKAAE.JK..E...DHHBB.D....', 14],
+    ['GGG..EMMD..EAAD..KJJDCCKHHBBI.LLFFI.', 14],
+    ['MFFJGGMKKJ.E.BCAAE.BCDDH.BI..H..ILLL', 14],
+    ['DDD....CCHH.AAFG....FGEEBBBJJI.....I', 15],
+    ['FFF.HCJJJ.HCAAE..CIIEK....BKGG..BDDD', 15],
+    ['II.CC.HHLLGFAA..GFEKDDG.EKMB..EKMBJJ', 15],
+    ['C...DDC.KKM.AAJ.MFLLJBBFIIIH.FGGGHEE', 15],
+    ['...CLLHH.CEKI.AAEKI.BDEMFJBD.MFJBDGG', 16],
+    ['..HGGIMCH..IMCAAKLJDDEKLJF.EBLJF.EB.', 16],
+    ['...BEEH.DB.CH.DAACIIFF.C...GJJ...G..', 16],
+    ['..K.LLGGK.J.DIAAJFDIEBMFD.EBMCHHHB.C', 16],
+    ['MMF.LL..FBBHAAF.JH.GIIJCDG...CDEEKKC', 17],
+    ['HHGGBJ.F..BJKFAABJKFIDCC.LID...LEE..', 17],
+    ['LCCHJ.L.FHJ.AAF...KKKBB.DDGGG.IIIEE.', 17],
+    ['...DDDLL.FMEAA.FMEKKBBBEJ.IIGGJCCHHH', 17],
+    ['.JDDDCLJ...CLAAH.BFGGH.BF.IKKB..IEEE', 17]
+  ],
+  Hard: [
+    ['EEKKHIFCC.HIFBAALIFB.JL.GG.J.....JDD', 18],
+    ['KK.G...J.GBB.J.AAIFCCC.IFEEE.HLLLDDH', 18],
+    ['I...F.I.K.F.B.KAAJBCCDGJBE.DGJ.E.DHH', 18],
+    ['KKEEEL..I.DLAAIHDGFFFHDGC..BBBC...JJ', 19],
+    ['GIDLLCGIDB.CHAAB..HM.BKKHMFFJ.EEE.J.', 19],
+    ['.KJJC..KIGC.AAIGC.BEDLL.BEDH..BFFH..', 19],
+    ['EJHHGGEJDDB.AA..B.CCC.B...F.KKIIF...', 20],
+    ['.JB.F.LJB.FILJAAFIH.KGGCH.KD.CEEED..', 20],
+    ['CCCKE...BKE.AAB.EG..D..GJIDHHGJIFFLL', 20],
+    ['.JJEEFHHHGKFLAAGKCL...KCL.DBBB..DIII', 21],
+    ['GKKEEEG.FCHHAAFCIJ....IJBBB.IJ...DDD', 21],
+    ['.HBECC.HBEDDAAB...G.IIIFG....FJJKK.F', 21],
+    ['LLJJI.B..GICBAAGMCFEEEMHF.D..HKKD...', 22],
+    ['HHECCJ..EB.JAAEB.J...K..GIIKD.GFFFD.', 22],
+    ['...KE.GGGKE.I.FAACI.F..CHDDD.CHJJJBB', 22],
+    ['FFIII.B..JCCBAAJ.DLKHGGDLKH...LKHEEE', 23],
+    ['..CCCGLLLBBG..HAAKFFH..KD..JIIDEEJ..', 23],
+    ['.C..HHGC..BDGCAABDIJJFBDI..FEEIKKLL.', 23],
+    ['BB.HI....HIEC.AAIEC.KK.DJJGFFD..G..D', 24],
+    ['BBB.KH..E.KH.GEAAHDGELJJDFFL..CCIII.', 24],
+    ['...LLL.JJG.E.AAGKEBBDFKCM.DFKCMHHIIC', 24],
+    ['D.HHBBDMMM.IAAFE.I..FEKKL.JJG.LCCCG.', 25],
+    ['JGGGIIJ..BEEJAAB..DDCBF..HC.FK.HLLLK', 25],
+    ['EEEDDKLLHH.KAAM..B..M.IBGJJ.IBGFFCCC', 25],
+    ['G.KLLDG.K.EDGAA.ED.JBBF..J.HF.CCCHII', 25]
+  ],
+  Expert: [
+    ['.LKKCC.LIEEJAAI..JGDDF.MGHHFBM...FB.', 26],
+    ['.IIIFL...EFLAAGEBKMMGCBKDJJCB.D..CHH', 26],
+    ['F.IKKKF.ICCJMAADLJMGGDLEM..H.EBB.H..', 27],
+    ['KL.GGGKLHHI..LAAIDBBJ.ID..JFFCEEE..C', 27],
+    ['..C.....C.EEIHAAB.IHFFBJDDD.GJKKK.GJ', 28],
+    ['KKK.BE..J.BEAAJ.DCGHHHDCG..MFFLL.MII', 28],
+    ['.CCFFF.BBBHHAAD.....DGGIJKKE.IJLLE.I', 29],
+    ['...I.....IDDAAGIF.HHG.F.BCCCEJB...EJ', 30],
+    ['H.KKIIH.FCJJAAFC.E.BBCDE.GGGDLMMM.DL', 31],
+    ['..CLLLHHC..EAAF..EI.FJKDIBBJKDMMGGGD', 32],
+    ['IIIH..J..H..JAAED.FFBEDC..BKKCGGGLLC', 33],
+    ['.FFCCCBBBJ..AA.J.LKDDJ.LK.GIIEHHG..E', 34],
+    ['MLLF..M.EFHHK.EAADK.B..D..BCCJGGIIIJ', 35],
+    ['BBBCCIKKDHHIAADL..EFFLGGEMMM..JJJ...', 36],
+    ['LF..MGLFCCMGDAAH.ID.EH.ID.EBBBJJKKK.', 37],
+    ['IIK.....KCCCJAAG.DJHHG.DF..G.EF.BBBE', 38],
+    ['KKE..HL.EFFHLAACIM...CIMJJJCG.DDBBG.', 39],
+    ['.CCCHHBBEEED..GAADLLGJ.DF..JMMF.KKII', 41],
+    ['.JKKEE.J.DL.AA.DL.ICCCLGI.BHHGI.BFFG', 42],
+    ['I..KKKI..H.EAA.HLEDDDBLE..JBCCFFJGG.', 43],
+    ['IIG.FFE.G...E.AABKEHHHBK...DBKJJ.DCC', 44],
+    ['HHHBBCJJ...CEAA..CELDDIIELFGMMKKFG..', 46],
+    ['HHL.JJKKL.IMC.AAIMCBBBIMC..FDDGG.FEE', 47],
+    ['..LDDD..LI..AAFI..CCFBBEJHGG.EJHKK.E', 50],
+    ['BGIID.BGM.DFB.MAAFCCCE.F..HEKKJJHLL.', 51]
+  ]
+};
+
+const N = 6, EXIT = 4;
+function parseLevel(s) {
+  const cells = {};
+  [...s].forEach((c, i) => { if (c !== '.') (cells[c] = cells[c] || []).push(i); });
+  return Object.keys(cells).sort().map(id => {
+    const a = cells[id], h = a[1] === a[0] + 1;
+    const r = Math.floor(a[0] / N), c = a[0] % N;
+    return { id, h, len: a.length, lane: h ? r : c, pos: h ? c : r };
+  });
+}
+function gridOf(vs, ps) {
+  const g = new Int8Array(N * N).fill(-1);
+  vs.forEach((v, i) => { for (let k = 0; k < v.len; k++) g[v.h ? v.lane * N + ps[i] + k : (ps[i] + k) * N + v.lane] = i; });
+  return g;
+}
+/* How far vehicle i can slide: [lowest, highest] position. */
+function rangeOf(vs, ps, i, g = gridOf(vs, ps)) {
+  const v = vs[i], at = p => g[v.h ? v.lane * N + p : p * N + v.lane];
+  let lo = ps[i], hi = ps[i];
+  while (lo > 0 && at(lo - 1) === -1) lo--;
+  while (hi + v.len < N && at(hi + v.len) === -1) hi++;
+  return [lo, hi];
+}
+function neighbours(vs, ps) {
+  const g = gridOf(vs, ps), out = [];
+  vs.forEach((v, i) => {
+    const [lo, hi] = rangeOf(vs, ps, i, g);
+    for (let p = lo; p <= hi; p++) if (p !== ps[i]) { const q = ps.slice(); q[i] = p; out.push([i, p, q]); }
+  });
+  return out;
+}
+/* Moves needed to get out, for every arrangement reachable from the start. */
+function solveAll(vs, start, cap = 1e9) {
+  const seen = new Map([[start.join(''), start]]), list = [start];
+  for (let k = 0; k < list.length; k++) {
+    for (const [, , q] of neighbours(vs, list[k])) { const key = q.join(''); if (!seen.has(key)) { seen.set(key, q); list.push(q); } }
+    if (list.length > cap) return null;
+  }
+  const dist = new Map(), queue = list.filter(p => p[0] === EXIT);
+  queue.forEach(p => dist.set(p.join(''), 0));
+  for (let k = 0; k < queue.length; k++) {
+    const d = dist.get(queue[k].join(''));
+    for (const [, , q] of neighbours(vs, queue[k])) { const key = q.join(''); if (!dist.has(key)) { dist.set(key, d + 1); queue.push(q); } }
+  }
+  return dist;
+}
+
+const $ = id => document.getElementById(id), board = $('board'), NAMES = Object.keys(SETS);
+
+/* ---------- saved progress ---------- */
+const KEY = 'parkpro_v1';
+const save = { set: NAMES[0], at: {}, stars: {}, hist: [], hints: 0, secs: 0, timer: false, sound: true, seen: false };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!SETS[save.set]) save.set = NAMES[0];
+function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+const idx = () => Math.min(SETS[save.set].length - 1, save.at[save.set] || 0);
+const level = () => SETS[save.set][idx()];
+const starsOf = (s, i) => save.stars[s + i] || 0;
+
+/* ---------- sound ---------- */
+let ac;
+function wake() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {} }
+function tone(f, t, d, type, vol, f2) {
+  if (!save.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+  g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
+}
+const click = () => tone(160, 0, .07, 'sine', .2, 90);
+const cheer = () => { tone(80, 0, .8, 'triangle', .25, 220); [440, 554, 659].forEach((f, i) => tone(f, .35 + i * .12, .4, 'sine', .11)); };
+
+/* ---------- cars, from above, facing right in a box 100 tall ---------- */
+const R = (x, y, w, h, r, f, m = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${m}/>`;
+const P = (d, f, m = '') => `<path d="${d}" fill="${f}" ${m}/>`;
+const GLASS = '#1b2530';
+const tyres = w => [36, w - 66].map(x => R(x, 10, 32, 8, 3, '#0d0f11') + R(x, 82, 32, 8, 3, '#0d0f11')).join('');
+const lights = w => P(`M${w - 22} 19l11 5v9l-13-4z`, '#fff4cf') + P(`M${w - 22} 81l11-5v-9l-13 4z`, '#fff4cf') + R(11, 22, 5, 14, 2, '#c93a3a') + R(11, 64, 5, 14, 2, '#c93a3a');
+const shade = w => R(10, 14, w - 20, 72, 20, 'url(#shine)');
+function saloon(col, stripe = '') {
+  const w = 200;
+  return tyres(w) + P('M132 12l9-7h6l-4 9zM132 88l9 7h6l-4-9z', col) + P('M28 14H158Q186 16 190 34V66Q186 84 158 86H28Q11 84 10 68V32Q11 16 28 14Z', col) + stripe + shade(w) +
+    P('M124 22Q146 24 150 30Q155 50 150 70Q146 76 124 78Q130 50 124 22Z', GLASS) + P('M50 26Q42 28 40 34Q37 50 40 66Q42 72 50 74Q46 50 50 26Z', GLASS) +
+    P('M58 20H118L122 25H56ZM58 80H118L122 75H56Z', GLASS) + P('M130 28Q140 30 143 34L146 50H136Z', '#ffffff22') + lights(w);
+}
+function van(col, roof) {
+  const w = 300;
+  return tyres(w) + P('M222 12l9-7h6l-4 9zM222 88l9 7h6l-4-9z', col) + P('M20 13H266Q288 17 290 36V64Q288 83 266 87H20Q10 86 10 76V24Q10 14 20 13Z', col) + R(10, 14, 280, 72, 14, 'url(#shine)') + roof +
+    P('M226 20Q250 23 255 30Q260 50 255 70Q250 77 226 80Q232 50 226 20Z', GLASS) + lights(w);
+}
+const ribs = c => [40, 76, 112, 148, 184].map(x => R(x, 22, 4, 56, 2, c)).join('');
+const COLS = ['#8f99a6', '#2f6690', '#d9d4c7', '#3f7d5c', '#c98a2b', '#5b6fa8', '#eceff2', '#7a6a93', '#4b545f', '#5f9ea0'];
+const LONGS = [['#e9ecef', ribs('#c3cad2')], ['#39786f', R(28, 24, 180, 52, 6, '#2b5d56') + R(28, 48, 180, 4, 0, '#39786f')], ['#d69a2d', [34, 82, 130, 178].map(x => R(x, 28, 34, 44, 5, '#a87417')).join('')], ['#4c6a92', ribs('#37507264')]];
+const HERO = saloon('#d3222f', R(10, 38, 180, 8, 0, '#fff') + R(10, 54, 180, 8, 0, '#fff'));
+
+/* ---------- board ---------- */
+let vs, ps, start, nodes, drag, busy, dist, token = 0, ticker;
+function place(i, p) { const v = vs[i]; nodes[i].setAttribute('transform', v.h ? `translate(${p * 100} ${v.lane * 100})` : `translate(${v.lane * 100} ${p * 100})`); }
+function load(fresh) {
+  token++; busy = false; drag = null; dist = null;
+  if (fresh) { save.hist = []; save.hints = 0; save.secs = 0; }
+  vs = parseLevel(level()[0]); start = vs.map(v => v.pos); ps = start.slice();
+  save.hist.forEach(([i, , to]) => { ps[i] = to; });
+  let bays = '';
+  for (let k = 1; k < 6; k++) bays += `M${k * 100} 14V58M${k * 100} 542V586M14 ${k * 100}H58${k === 2 || k === 3 ? '' : `M542 ${k * 100}H586`}`;
+  for (let a = 1; a < 6; a++) for (let b = 1; b < 6; b++) bays += `M${a * 100 - 7} ${b * 100}h14M${a * 100} ${b * 100 - 7}v14`;
+  board.innerHTML = `<defs><linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient></defs>` +
+    R(-20, -20, 680, 640, 0, '#6a7078') + R(0, 0, 600, 600, 6, '#3b4047') + R(594, 200, 70, 100, 0, '#3b4047') +
+    `<path d="${bays}" stroke="#aeb4bc" stroke-width="4" opacity=".55"/>` +
+    P('M606 242h20v-16l28 24-28 24v-16h-20z', '#f5c531') + R(600, 184, 60, 12, 0, '#f5c531') + R(600, 304, 60, 12, 0, '#f5c531') +
+    `<text x="550" y="257" text-anchor="middle" font-size="25" font-weight="800" letter-spacing="2" fill="#f5c531" font-family="-apple-system,Segoe UI,sans-serif">EXIT</text>` +
+    `<g id="ghost"></g>` + vs.map((v, i) => `<g class="veh" data-i="${i}"></g>`).join('');
+  nodes = [...board.querySelectorAll('.veh')];
+  let s = idx(), l = idx();
+  vs.forEach((v, i) => {
+    const w = v.len * 100, n = idx() + i;
+    const a = i === 0 ? HERO : v.len === 3 ? van(...LONGS[l++ % LONGS.length]) : saloon(COLS[s++ % COLS.length]);
+    const t = v.h ? (i && n % 2 ? `rotate(180 ${w / 2} 50)` : '') : n % 2 ? 'translate(100 0) rotate(90)' : `translate(0 ${w}) rotate(-90)`;
+    nodes[i].innerHTML = (v.h ? R(12, 20, w - 18, 74, 20, '#00000055') : R(16, 14, 74, w - 18, 20, '#00000055')) + `<g transform="${t}">${a}</g>` + R(0, 0, v.h ? w : 100, v.h ? 100 : w, 0, 'transparent');
+    place(i, ps[i]);
+  });
+  document.querySelectorAll('.dlg').forEach(d => d.classList.remove('on'));
+  show(); store();
+}
+const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+function show() {
+  $('name').textContent = `${save.set} ${idx() + 1}`;
+  $('solved').textContent = `${SETS[save.set].filter((_, i) => starsOf(save.set, i)).length}/${SETS[save.set].length} solved`;
+  $('moves').textContent = save.hist.length; $('best').textContent = level()[1];
+  $('timeBox').style.display = save.timer ? '' : 'none'; $('time').textContent = clock(save.secs);
+  $('undo').disabled = $('reset').disabled = !save.hist.length;
+}
+/* Moving the same car twice in a row counts as one move; putting it back counts as none. */
+function record(i, from, to) {
+  const last = save.hist[save.hist.length - 1];
+  if (last && last[0] === i) { last[2] = to; if (last[1] === to) save.hist.pop(); } else save.hist.push([i, from, to]);
+}
+function slide(i, from, to, ms) {
+  const my = token; busy = true;
+  return new Promise(done => {
+    const t0 = performance.now();
+    (function f(t) {
+      if (my !== token) return;
+      const k = Math.min(1, Math.max(0, (t - t0) / ms)); place(i, from + (to - from) * k * (2 - k));
+      if (k < 1) requestAnimationFrame(f); else { busy = false; done(); }
+    })(t0);
+  });
+}
+function settle(i, from, to) {
+  $('ghost').innerHTML = '';
+  ps[i] = to; place(i, to);
+  if (from !== to) { record(i, from, to); click(); }
+  show(); store();
+  if (i === 0 && to === EXIT) finish();
+}
+async function finish() {
+  const n = save.hist.length, best = level()[1], hinted = save.hints > 0;
+  let st = n <= best ? 3 : n <= Math.ceil(best * 1.35) ? 2 : 1;
+  if (hinted) st = Math.min(st, 2);
+  const k = save.set + idx(); save.stars[k] = Math.max(save.stars[k] || 0, st);
+  const secs = save.secs; save.hist = []; save.hints = 0; save.secs = 0; store();
+  cheer(); await slide(0, EXIT, EXIT + 3, 700); busy = true;
+  $('wonStars').innerHTML = '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>';
+  $('wonTitle').textContent = n <= best && !hinted ? 'Perfect' : 'Out!';
+  $('wonText').textContent = `You took ${n} moves. The best possible is ${best}.` + (save.timer ? ` Time ${clock(secs)}.` : '') + (hinted ? ' You used a hint, so two stars is the most you can get.' : '');
+  $('won').classList.add('on');
+}
+function toBoard(e) { const m = board.getScreenCTM(); return [(e.clientX - m.e) / m.a / 100, (e.clientY - m.f) / m.d / 100]; }
+board.addEventListener('pointerdown', e => {
+  wake(); if (busy || drag) return;
+  const g = e.target.closest('.veh'); if (!g) return;
+  const i = +g.dataset.i, [lo, hi] = rangeOf(vs, ps, i), [x, y] = toBoard(e);
+  drag = { id: e.pointerId, i, lo, hi, at: vs[i].h ? x : y, from: ps[i], p: ps[i] };
+  try { board.setPointerCapture(e.pointerId); } catch (_) {}
+});
+board.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const [x, y] = toBoard(e);
+  drag.p = Math.min(drag.hi, Math.max(drag.lo, drag.from + (vs[drag.i].h ? x : y) - drag.at)); place(drag.i, drag.p);
+});
+function drop(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { i, p, from } = drag; drag = null;
+  const to = p > from ? Math.floor(p + .6) : Math.ceil(p - .6);
+  slide(i, p, to, 90).then(() => settle(i, from, to));
+}
+board.addEventListener('pointerup', drop); board.addEventListener('pointercancel', drop);
+
+/* ---------- buttons ---------- */
+const on = (id, fn) => $(id).addEventListener('click', () => { wake(); fn(); });
+on('undo', () => {
+  if (busy || drag || !save.hist.length) return;
+  const [i, from, to] = save.hist.pop(); ps[i] = from; $('ghost').innerHTML = '';
+  slide(i, to, from, 130); show(); store();
+});
+on('reset', () => { if (!drag) { const h = save.hints, s = save.secs; load(true); save.hints = h; save.secs = s; show(); store(); } });
+on('hint', () => {
+  if (busy || drag) return;
+  dist = dist || solveAll(vs, start);
+  const now = dist.get(ps.join('')), m = neighbours(vs, ps).find(([, , q]) => dist.get(q.join('')) < now); if (!m) return;
+  const [i, to] = m, v = vs[i], w = v.len * 100, x = (v.h ? to : v.lane) * 100, y = (v.h ? v.lane : to) * 100;
+  save.hints++; store();
+  $('ghost').innerHTML = R(x + 7, y + 7, (v.h ? w : 100) - 14, (v.h ? 100 : w) - 14, 20, '#f5c53133', 'stroke="#f5c531" stroke-width="5" stroke-dasharray="16 11"');
+  const far = (to - ps[i]) * .12, my = token, from = ps[i], t0 = performance.now(); busy = true;
+  (function f(t) { if (my !== token) return; const k = Math.min(1, Math.max(0, (t - t0) / 700)); place(i, from + far * Math.abs(Math.sin(k * Math.PI * 2))); k < 1 ? requestAnimationFrame(f) : (place(i, from), busy = false); })(t0);
+});
+on('replay', () => load(true));
+on('next', () => {
+  let s = NAMES.indexOf(save.set), i = idx() + 1;
+  if (i >= SETS[save.set].length) { s = (s + 1) % NAMES.length; i = 0; }
+  save.set = NAMES[s]; save.at[save.set] = i; load(true);
+});
+let tab;
+function menu() {
+  $('tabs').innerHTML = NAMES.map(n => `<button data-t="${n}" class="${n === tab ? 'main' : ''}">${n}</button>`).join('');
+  $('grid').innerHTML = SETS[tab].map((_, i) => `<button data-n="${i}" class="${tab === save.set && i === idx() ? 'cur' : ''}" aria-label="${tab} ${i + 1}, ${starsOf(tab, i)} stars">${i + 1}<span>${'★'.repeat(starsOf(tab, i))}</span></button>`).join('');
+  $('optTime').textContent = 'Timer: ' + (save.timer ? 'On' : 'Off'); $('optSound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off');
+}
+on('pick', () => { if (!busy) { tab = save.set; menu(); $('menu').classList.add('on'); } });
+on('menuClose', () => $('menu').classList.remove('on'));
+on('optTime', () => { save.timer = !save.timer; store(); menu(); show(); });
+on('optSound', () => { save.sound = !save.sound; store(); menu(); });
+on('how', () => $('help').classList.add('on')); on('menuHow', () => $('help').classList.add('on'));
+on('helpClose', () => { $('help').classList.remove('on'); save.seen = true; store(); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; menu(); } });
+$('grid').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (tab === save.set && +b.dataset.n === idx()) return $('menu').classList.remove('on');
+  save.set = tab; save.at[tab] = +b.dataset.n; load(true);
+});
+setInterval(() => { if (save.timer && !document.hidden && save.hist.length && !document.querySelector('.dlg.on')) { save.secs++; $('time').textContent = clock(save.secs); if (save.secs % 5 === 0) store(); } }, 1000);
+['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
+load(false);
+if (!save.seen) $('help').classList.add('on');
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
