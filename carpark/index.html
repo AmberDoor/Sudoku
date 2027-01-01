@@ -194,9 +194,20 @@ function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catc
 
 /* ---------- sounds, made on the device ---------- */
 let ac;
+let voiceReady = false;
 function wake() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {}
 }
+/* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
+   'playback' keeps the sound on when the iPad is in silent mode. */
+['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, () => {
+  wake();
+  if (!voiceReady && save.voice && 'speechSynthesis' in window) { /* the voice must first be used during a touch */
+    voiceReady = true;
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  }
+}, true));
 function tone(f, t, d, type = 'sine', vol = .15, f2) {
   if (!save.sound || !ac) return;
   const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
@@ -206,12 +217,12 @@ function tone(f, t, d, type = 'sine', vol = .15, f2) {
   o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
 }
 const sfx = {
-  drive: () => tone(95, 0, .32, 'triangle', .28, 170),
-  park: () => tone(210, 0, .09, 'sine', .16, 140),
-  beep: () => { tone(430, 0, .13, 'triangle', .16); tone(430, .18, .18, 'triangle', .16); },
-  out: () => tone(90, 0, 1.1, 'triangle', .3, 260),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .14, .35, 'sine', .16)),
-  pop: () => tone(700, 0, .1, 'sine', .2, 220)
+  drive: () => tone(210, 0, .32, 'triangle', .45, 400),
+  park: () => tone(420, 0, .1, 'sine', .3, 260),
+  beep: () => { tone(520, 0, .13, 'triangle', .35); tone(520, .18, .18, 'triangle', .35); },
+  out: () => tone(200, 0, 1.1, 'triangle', .45, 620),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .14, .4, 'sine', .32)),
+  pop: () => tone(900, 0, .12, 'sine', .4, 300)
 };
 function say(text) {
   if (!save.voice || !('speechSynthesis' in window)) return;

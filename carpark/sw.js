@@ -1,7 +1,7 @@
 // Bump CACHE_NAME whenever a file in ASSETS changes so iPads pick up the new version.
 // Keep the 'carpark-' prefix: Sudoku shares this site and has its own cache.
 const PREFIX = 'carpark-';
-const CACHE_NAME = PREFIX + 'v1';
+const CACHE_NAME = PREFIX + 'v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.png', './icon-180.png'];
 
 self.addEventListener('install', event => {
