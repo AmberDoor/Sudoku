@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://amberdoor.github.io/Sudoku/passport/icon.png" />
 <meta property="og:image:width" content="512" />
 <meta property="og:image:height" content="512" />
-<meta name="theme-color" content="#ab3641" />
+<meta name="theme-color" content="#4f7390" />
 <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -60,17 +60,17 @@ ol { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.5; }
 .out .frame { background: #d9d4c9; padding: 10px; border-radius: 8px; max-width: 100%; display: flex; }
 .limit { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 16px; }
 /* ---------- photo booth look ---------- */
-:root { --curtain: repeating-linear-gradient(90deg, #a5323d 0, #c04450 16px, #cf5560 26px, #bb3f4b 36px, #94293400 58px, #942934 58px, #a5323d 64px), #ab3641; }
+:root { --curtain: repeating-linear-gradient(90deg, #4f7390 0, #6288a6 16px, #7a9eba 26px, #5c819f 36px, #436580 58px, #4f7390 64px), #4f7390; }
 html, body { background: var(--curtain); }
 header { background: #fffaf0; border: 3px solid #d9a441; border-radius: 14px; padding: 8px 12px; box-shadow: 0 0 26px #ffe9b8c0, 0 3px 10px #00000040; min-height: 64px; width: 100%; }
-header h1 { text-align: center; letter-spacing: .09em; text-transform: uppercase; font-weight: 800; color: #8f2733; }
+header h1 { text-align: center; letter-spacing: .09em; text-transform: uppercase; font-weight: 800; color: #2c4f6b; }
 header button { background: #f3e9d8; }
 header::before, header::after { content: ''; flex: none; width: 14px; height: 14px; border-radius: 50%; background: #ffd873; box-shadow: 0 0 10px #ffcf55; }
 #v1 { width: min(920px, 100%); align-self: center; background: #fbf5e9; border-radius: 16px; padding: 16px 20px; box-shadow: 0 4px 18px #00000045; }
 #types button { background: #fff; }
-.main, #own button { background: #8f2733; }
-input[type=range] { accent-color: #8f2733; }
-#stage { background: var(--curtain); box-shadow: inset 0 0 0 4px #7a1f2a, 0 4px 18px #00000045; }
+.main, #own button { background: #2c4f6b; }
+input[type=range] { accent-color: #2c4f6b; }
+#stage { background: var(--curtain); box-shadow: inset 0 0 0 4px #3b5c76, 0 4px 18px #00000045; }
 #empty { background: none; }
 #sit { background: #fbf5e9; border-radius: 16px; padding: 24px; display: grid; justify-items: center; gap: 16px; box-shadow: 0 4px 18px #00000050; }
 .side { background: #fbf5e9; border-radius: 16px; padding: 16px; box-shadow: 0 4px 18px #00000045; }
@@ -234,7 +234,7 @@ function paint() {
   cx.clearRect(0, 0, W, H); if (!img) return;
   cx.save(); cx.translate(W / 2, H / 2); drawPhoto(cx, k);
   const fw = type.w * k, fh = type.h * k, L = -fw / 2, T = -fh / 2;
-  cx.beginPath(); cx.rect(-W, -H, 2 * W, 2 * H); cx.rect(L, T, fw, fh); cx.fillStyle = '#a5323dc8'; cx.fill('evenodd');
+  cx.beginPath(); cx.rect(-W, -H, 2 * W, 2 * H); cx.rect(L, T, fw, fh); cx.fillStyle = '#4f7390d8'; cx.fill('evenodd');
   cx.lineWidth = 12; cx.strokeStyle = '#fffdf8'; cx.strokeRect(L - 6, T - 6, fw + 12, fh + 12); cx.lineWidth = 1.5; cx.strokeStyle = '#22303c'; cx.strokeRect(L, T, fw, fh);
   if (type.doc) { cx.restore(); return; }
   const [a, b] = type.head || type.suggest, top = T + type.top * k;
