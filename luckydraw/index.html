@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Lucky Draw" />
+<title>Lucky Draw</title>
+<meta name="description" content="Draw names or numbers from a bowl of balls. Free, with no ads." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Lucky Draw" />
+<meta property="og:description" content="Draw names or numbers from a bowl of balls. Free, with no ads." />
+<meta property="og:url" content="https://amberdoor.github.io/Sudoku/luckydraw/" />
+<meta property="og:image" content="https://amberdoor.github.io/Sudoku/luckydraw/icon.png" />
+<meta property="og:image:width" content="512" />
+<meta property="og:image:height" content="512" />
+<meta name="theme-color" content="#efece5" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #efece5; color: #22303c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
+button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; min-height: 48px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #23425f; outline-offset: 2px; }
+#top { display: flex; justify-content: flex-end; gap: 10px; }
+#app { height: 100dvh; padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+#app { display: grid; gap: 14px; grid-template-rows: auto 1fr auto auto; grid-template-areas: "top" "bowl" "go" "won"; }
+#top { grid-area: top; }
+#edit { margin-right: auto; }
+#bowl { grid-area: bowl; position: relative; min-height: 0; }
+#bowl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#draw { grid-area: go; justify-self: center; background: #23425f; border: 0; color: #fff; font-size: clamp(26px, 5vmin, 40px); min-height: 84px; padding: 0 clamp(40px, 9vw, 90px); border-radius: 16px; box-shadow: 0 4px 0 #162c41; }
+#draw:active { transform: translateY(4px); box-shadow: none; }
+#draw:disabled { opacity: .5; }
+@media (max-width: 480px) { #top { gap: 6px; } #top button { padding: 0 10px; font-size: 15px; white-space: nowrap; } }
+#won { grid-area: won; background: #fff; border: 1px solid #d5d0c5; border-radius: 16px; padding: 14px 18px; height: 148px; display: flex; flex-direction: column; min-height: 0; }
+#won header { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 18px; min-height: 44px; }
+#won header button { min-height: 44px; background: #efece5; font-size: 16px; }
+#list { margin: 4px 0 0; padding: 0; list-style: none; overflow: auto; touch-action: pan-y; flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px 18px; font-size: 19px; }
+#list li { overflow-wrap: anywhere; } #list b { color: #8a5a12; margin-right: 6px; font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) {
+  #app { grid-template-columns: 1fr minmax(260px, 30vw); grid-template-rows: auto 1fr auto; grid-template-areas: "top top" "bowl won" "bowl go"; }
+  #won { height: auto; } #list { flex-direction: column; flex-wrap: nowrap; } #draw { width: 100%; padding: 0; }
+}
+.veil { position: fixed; inset: 0; display: none; place-items: center; padding: 16px; background: #22303c99; }
+.veil.on { display: grid; }
+.card { background: #fff; border-radius: 24px; padding: 22px; width: min(560px, 100%); max-height: 94dvh; overflow: auto; }
+.card h1 { margin: 0 0 14px; font-size: 24px; }
+.card p { margin: 8px 0 0; color: #4c5a6e; font-size: 16px; line-height: 1.4; }
+.seg { display: flex; gap: 8px; margin-bottom: 14px; }
+.seg button { flex: 1; border: 2px solid #c5d3e0; }
+.seg button.sel, #done, #ok { background: #23425f; border-color: #23425f; color: #fff; }
+textarea, input { width: 100%; font: inherit; font-size: 19px; color: inherit; background: #fff; border: 2px solid #c5d3e0; border-radius: 14px; padding: 10px 14px; user-select: text; -webkit-user-select: text; }
+textarea { height: min(230px, 30dvh); resize: none; line-height: 1.5; touch-action: pan-y; }
+label { display: block; font-weight: 700; font-size: 17px; margin: 16px 0 8px; }
+#done { width: 100%; margin-top: 18px; }
+#win { background: #efece5; padding: 0; }
+#win canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#prize { display: grid; justify-items: center; gap: 5vmin; }
+#ball { width: min(66vmin, 560px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; text-align: center; padding: 7%; font-weight: 800; line-height: 1.1; color: #fff; overflow-wrap: anywhere; box-shadow: 0 10px 30px #00000038; animation: pop .55s cubic-bezier(.2,1.5,.4,1); }
+#ok { font-size: 26px; min-height: 72px; padding: 0 64px; border-radius: 16px; border: 0; }
+@keyframes pop { from { transform: scale(.1); } }
+@media (prefers-reduced-motion: reduce) { #ball { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><button id="edit">Names or numbers</button><button id="sound"></button><button id="voice"></button></div>
+  <div id="bowl"><canvas id="cv"></canvas></div>
+  <button id="draw">Draw</button>
+  <section id="won"><header><span id="left"></span><button id="again">Start again</button></header><ol id="list"></ol></section>
+</div>
+<div id="setup" class="veil" role="dialog" aria-label="Names or numbers"><div class="card">
+  <h1>What is in the bowl?</h1>
+  <div class="seg"><button data-mode="names">Names</button><button data-mode="numbers">Numbers</button></div>
+  <div id="forNames"><textarea id="names" aria-label="Names, one on each line" placeholder="Anna&#10;Ben&#10;Chai" autocomplete="off" spellcheck="false"></textarea><p>One name on each line. Names stay on this iPad.</p></div>
+  <div id="forNumbers"><label for="max" style="margin-top:0">Numbers from 1 to</label><input id="max" type="number" inputmode="numeric" min="2" max="999"></div>
+  <label>After each draw</label>
+  <div class="seg" style="margin:0"><button data-out="true">Take it out</button><button data-out="false">Put it back</button></div>
+  <p id="warn"></p>
+  <button id="done">Done</button>
+</div></div>
+<div id="win" class="veil" role="dialog" aria-label="Drawn"><canvas id="bits"></canvas><div id="prize"><div id="ball" aria-live="assertive"></div><button id="ok">OK</button></div></div>
+<script>
+const $ = id => document.getElementById(id);
+function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+/* A fair random whole number from 0 to n - 1. */
+function pick(n) {
+  const top = Math.floor(4294967296 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= top);
+  return a[0] % n;
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY = 'luckydraw_v1';
+/* drawn holds positions in the list, in the order they came out. */
+const save = { mode: 'numbers', names: '', max: 10, out: true, drawn: [], sound: true, voice: true };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!Array.isArray(save.drawn)) save.drawn = [];
+let ac, asked = 0, heardAt = 0;
+/* iPads can leave the sound stopped, or "running" but silent, after the screen locks or another app is used.
+   So: start fresh after every break, and replace the sound engine if it is not really moving. */
+function wake() {
+  const now = performance.now();
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch (e) {}
+  try {
+    if (ac && asked && now - asked > 800 && (ac.state !== 'running' || ac.currentTime - heardAt < .05)) { ac.close().catch(() => {}); ac = null; }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); asked = 0; }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (!asked || now - asked > 800) { asked = now; heardAt = ac.currentTime; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && ac) { try { ac.close().catch(() => {}); } catch (e) {} ac = null; asked = 0; } });
+/* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
+   'playback' keeps the sound on when the iPad is in silent mode. */
+['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, wake, true));
+function tone(f, t, d, type, vol, f2) {
+  if (!save.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+  g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
+}
+let voiceReady = false;
+document.addEventListener('click', () => { /* iPads need the voice to be used first during a tap */
+  if (voiceReady || !save.voice || !('speechSynthesis' in window)) return;
+  voiceReady = true;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+}, true);
+function say(text) {
+  if (!save.voice || !('speechSynthesis' in window)) return;
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.resume(); const u = say.now = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .9; speechSynthesis.speak(u); } catch (e) {}
+}
+function toggles() { $('sound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off'); $('voice').textContent = 'Voice: ' + (save.voice ? 'On' : 'Off'); }
+['sound', 'voice'].forEach(k => $(k).addEventListener('click', () => { save[k] = !save[k]; store(); toggles(); }));
+
+const COLS = ['#2f4b66', '#a4523c', '#8a6a1f', '#4f7358', '#4a7590', '#75506f', '#5d6470'];
+const entries = () => save.mode === 'names' ? save.names.split('\n').map(s => s.trim().slice(0, 40)).filter(Boolean) : Array.from({ length: save.max }, (_, i) => String(i + 1));
+let all = entries(), busy = false, sure = false;
+save.drawn = save.drawn.filter(i => i < all.length);
+const inBowl = () => all.map((_, i) => i).filter(i => !save.out || !save.drawn.includes(i));
+
+/* ---------- the bowl ---------- */
+const cv = $('cv'), cx = cv.getContext('2d');
+let W, H, Rb, balls = [], stir = 0, raf = 0, still = 0;
+const short = s => save.mode === 'numbers' ? s : [...s.split(/\s+/)[0]].slice(0, balls.length > 20 ? 2 : 7).join('');
+function fill() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  Rb = Math.max(20, Math.min(W, H) / 2 - 8);
+  const ids = inBowl().slice(0, 60), r = Math.min(Rb * .24, Rb * Math.sqrt(.42 / Math.max(1, ids.length)));
+  balls = ids.map((id, k) => { const a = k * 2.4, d = (Rb - r) * .8 * Math.sqrt((k + .5) / ids.length); return { id, r, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0 }; });
+  for (let k = 0; k < 240; k++) step();
+  wakeUp();
+}
+function step() {
+  for (const b of balls) {
+    b.vy += .35;
+    if (stir) { const d = Math.hypot(b.x, b.y) || 1; b.vx += -b.y / d * 1.1 + (Math.random() - .5) * 3; b.vy += b.x / d * 1.1 + (Math.random() - .5) * 3 - .35; }
+    b.vx *= .985; b.vy *= .985; b.x += b.vx; b.y += b.vy;
+  }
+  for (let n = 0; n < 4; n++) {
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01, gap = a.r + b.r - d;
+      if (gap <= 0) continue;
+      const nx = dx / d, ny = dy / d, p = gap / 2; a.x -= nx * p; a.y -= ny * p; b.x += nx * p; b.y += ny * p;
+      const v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (v < 0) { const q = v * .75; a.vx += q * nx; a.vy += q * ny; b.vx -= q * nx; b.vy -= q * ny; }
+    }
+    for (const b of balls) {
+      const d = Math.hypot(b.x, b.y), lim = Rb - 8 - b.r; if (d <= lim) continue;
+      const nx = b.x / d, ny = b.y / d; b.x = nx * lim; b.y = ny * lim; const v = b.vx * nx + b.vy * ny; if (v > 0) { b.vx -= 1.5 * v * nx; b.vy -= 1.5 * v * ny; }
+    }
+  }
+}
+function paint() {
+  cx.clearRect(0, 0, W, H); cx.save(); cx.translate(W / 2, H / 2);
+  cx.beginPath(); cx.arc(0, 0, Rb, 0, 7); cx.fillStyle = '#fbfaf7'; cx.fill();
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  for (const b of balls) {
+    cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.fillStyle = COLS[b.id % COLS.length]; cx.fill();
+    cx.beginPath(); cx.arc(b.x - b.r * .35, b.y - b.r * .42, b.r * .2, 0, 7); cx.fillStyle = '#ffffff38'; cx.fill();
+    const t = short(all[b.id]); cx.fillStyle = '#fff'; cx.font = `800 ${b.r * Math.min(.92, 2.5 / Math.max(1, [...t].length))}px -apple-system, Segoe UI, sans-serif`; cx.fillText(t, 0 + b.x, b.y + b.r * .05);
+  }
+  cx.beginPath(); cx.arc(0, 0, Rb, 0, 7); cx.lineWidth = 8; cx.strokeStyle = '#8d9aa5'; cx.stroke();
+  cx.beginPath(); cx.arc(0, 0, Rb * .9, 3.5, 4.3); cx.lineWidth = Rb * .035; cx.lineCap = 'round'; cx.strokeStyle = '#ffffffd0'; cx.stroke();
+  cx.restore();
+}
+function wakeUp() { still = 0; if (!raf) raf = requestAnimationFrame(tick); }
+function tick() {
+  step(); paint();
+  still = stir || balls.some(b => Math.abs(b.vx) + Math.abs(b.vy) > .8) ? 0 : still + 1;
+  raf = still > 40 ? 0 : requestAnimationFrame(tick); /* rest when nothing moves, to save battery */
+}
+
+/* ---------- drawing ---------- */
+function show() {
+  const n = inBowl().length;
+  $('draw').textContent = !all.length ? 'Add names' : n ? 'Draw' : 'All drawn'; $('draw').disabled = busy || (!!all.length && !n);
+  $('left').textContent = `${n} in the bowl`;
+  $('again').style.visibility = save.drawn.length ? '' : 'hidden'; $('again').textContent = sure ? 'Tap again to clear' : 'Start again';
+  $('list').replaceChildren(...save.drawn.map((id, k) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = k + 1 + '.'; li.append(b, all[id]); return li; }).reverse());
+}
+function draw() {
+  if (busy) return;
+  if (!all.length) return openSetup();
+  const pool = inBowl(); if (!pool.length) return;
+  busy = true; sure = false; show();
+  const id = pool[pick(pool.length)];
+  stir = 1; wakeUp();
+  const ms = calm ? 300 : 2200;
+  for (let k = 0; k < ms / 110; k++) tone(260 + pick(360), k * .11, .06, 'triangle', .2, 200);
+  setTimeout(() => {
+    stir = 0; save.drawn.push(id); store();
+    const text = all[id], b = $('ball'), long = Math.max(...text.split(/\s+/).map(w => [...w].length), Math.sqrt([...text].length * 2.2));
+    b.textContent = text; b.style.background = COLS[id % COLS.length]; b.style.fontSize = `calc(min(66vmin, 560px) * ${Math.min(.5, 1.25 / long).toFixed(3)})`;
+    b.style.animation = 'none'; b.offsetWidth; b.style.animation = '';
+    $('win').classList.add('on'); [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .13, .4, 'sine', .3));
+    say(save.mode === 'numbers' ? 'Number ' + text : text); confetti();
+    busy = false; show();
+  }, ms);
+}
+function confetti() {
+  if (calm) return;
+  const c = $('bits'), x = c.getContext('2d'), w = c.width = innerWidth, h = c.height = innerHeight, t0 = performance.now();
+  const bits = Array.from({ length: 110 }, () => ({ x: Math.random() * w, y: -Math.random() * h * .8, v: h * (.25 + Math.random() * .25), s: 9 + Math.random() * 10, a: Math.random() * 6, c: ['#c59a3a', '#23425f', '#a4523c', '#4f7358', '#e0c47c', '#8d9aa5'][pick(6)] }));
+  (function f(now) {
+    const t = (now - t0) / 1000; x.clearRect(0, 0, w, h);
+    if (t > 5 || !$('win').classList.contains('on')) return;
+    for (const b of bits) { x.save(); x.translate(b.x + Math.sin(t * 2 + b.a) * 20, b.y + b.v * t); x.rotate(b.a + t * 2); x.fillStyle = b.c; x.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2); x.restore(); }
+    requestAnimationFrame(f);
+  })(t0);
+}
+$('draw').addEventListener('click', draw);
+$('bowl').addEventListener('click', draw);
+$('ok').addEventListener('click', () => { $('win').classList.remove('on'); fill(); });
+$('again').addEventListener('click', () => { if (busy) return; if (!sure) { sure = true; show(); return; } sure = false; save.drawn = []; store(); show(); fill(); });
+
+/* ---------- names or numbers ---------- */
+let form;
+function openSetup() {
+  if (busy) return;
+  form = { mode: save.mode, out: save.out }; $('names').value = save.names; $('max').value = save.max; formShow(); $('setup').classList.add('on');
+}
+function formShow() {
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('sel', b.dataset.mode === form.mode));
+  document.querySelectorAll('[data-out]').forEach(b => b.classList.toggle('sel', b.dataset.out === String(form.out)));
+  $('forNames').style.display = form.mode === 'names' ? '' : 'none'; $('forNumbers').style.display = form.mode === 'numbers' ? '' : 'none';
+  $('warn').textContent = save.drawn.length ? 'Changing what is in the bowl clears the results so far.' : '';
+}
+$('setup').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.mode) form.mode = b.dataset.mode; if (b.dataset.out) form.out = b.dataset.out === 'true'; if (b.id !== 'done') formShow(); });
+$('edit').addEventListener('click', openSetup);
+$('done').addEventListener('click', () => {
+  document.activeElement.blur();
+  const before = JSON.stringify(all);
+  save.names = $('names').value; save.max = Math.min(999, Math.max(2, Math.round(+$('max').value) || 10)); save.mode = form.mode; save.out = form.out;
+  all = entries(); if (JSON.stringify(all) !== before) save.drawn = [];
+  sure = false; store(); $('setup').classList.remove('on'); scrollTo(0, 0); show(); fill();
+});
+addEventListener('resize', () => { if (!busy) fill(); });
+['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+toggles(); show(); fill();
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let touched = false;
+  document.addEventListener('pointerdown', () => { touched = true; }, true);
+  /* A new version arrived: show it straight away, unless someone is already using the game. */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched && !busy) location.reload(); });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {}));
+}
+</script>
+</body>
+</html>
