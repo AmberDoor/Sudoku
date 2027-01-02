@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Dice" />
+<title>Dice</title>
+<meta name="description" content="Roll 1 to 12 dice on your iPad or phone. Free, with no ads." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Dice" />
+<meta property="og:description" content="Roll 1 to 12 dice on your iPad or phone. Free, with no ads." />
+<meta property="og:url" content="https://amberdoor.github.io/Sudoku/dice/" />
+<meta property="og:image" content="https://amberdoor.github.io/Sudoku/dice/icon.png" />
+<meta property="og:image:width" content="512" />
+<meta property="og:image:height" content="512" />
+<meta name="theme-color" content="#ffe08a" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #ffe08a; color: #24324a; font-family: ui-rounded, "SF Pro Rounded", -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
+button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 0; border-radius: 16px; min-height: 48px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #1c62c4; outline-offset: 2px; }
+#top { display: flex; justify-content: flex-end; gap: 10px; }
+#app { height: 100dvh; padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+#app { display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; }
+#total { text-align: center; font-size: clamp(30px, 6.5vmin, 60px); font-weight: 800; line-height: 1.1; min-height: 1.1em; font-variant-numeric: tabular-nums; }
+#table { position: relative; cursor: pointer; min-height: 0; }
+.die { position: absolute; perspective: 900px; }
+.die .shadow { position: absolute; left: 6%; right: 2%; top: 12%; bottom: -7%; border-radius: 20%; background: #a8740055; filter: blur(5px); }
+.hop, .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; border-radius: 17%; background: linear-gradient(145deg, #f2414f, #d4202f); box-shadow: inset 0 0 0 calc(var(--s) * .018) #ffffff30; backface-visibility: hidden; }
+.core { position: absolute; inset: 1.5%; border-radius: 12%; background: #b81a28; }
+.face svg { width: 100%; height: 100%; display: block; }
+#bar { display: flex; justify-content: center; align-items: center; gap: clamp(10px, 3vw, 34px); }
+#count { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 22px; padding: 6px; }
+#count button { width: 60px; height: 60px; padding: 0; font-size: 36px; line-height: 1; background: #fff3cd; }
+#count button:disabled { opacity: .35; }
+#n { min-width: 92px; text-align: center; font-size: 21px; font-weight: 800; }
+#roll { background: #1f9d55; color: #fff; font-size: clamp(26px, 5vmin, 40px); min-height: 84px; padding: 0 clamp(30px, 8vw, 90px); border-radius: 28px; box-shadow: 0 7px 0 #13703a; }
+#roll:active { transform: translateY(4px); box-shadow: 0 3px 0 #13703a; }
+@media (max-width: 480px) { #count button { width: 48px; height: 52px; } #n { min-width: 68px; font-size: 18px; } #roll { padding: 0 26px; min-height: 70px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><button id="sound"></button><button id="voice"></button></div>
+  <div id="total" aria-live="polite"></div>
+  <div id="table"></div>
+  <div id="bar">
+    <div id="count"><button id="less" aria-label="One dice fewer">&minus;</button><div id="n"></div><button id="more" aria-label="One more dice">+</button></div>
+    <button id="roll">Roll</button>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+/* A fair random whole number from 0 to n - 1. */
+function pick(n) {
+  const top = Math.floor(4294967296 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= top);
+  return a[0] % n;
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY = 'dice_v1', MAX = 12;
+const save = { n: 2, faces: [], sound: true, voice: false };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!(save.n >= 1 && save.n <= MAX)) save.n = 2;
+if (!Array.isArray(save.faces)) save.faces = [];
+let ac, asked = 0, heardAt = 0;
+/* iPads can leave the sound stopped, or "running" but silent, after the screen locks or another app is used.
+   So: start fresh after every break, and replace the sound engine if it is not really moving. */
+function wake() {
+  const now = performance.now();
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch (e) {}
+  try {
+    if (ac && asked && now - asked > 800 && (ac.state !== 'running' || ac.currentTime - heardAt < .05)) { ac.close().catch(() => {}); ac = null; }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); asked = 0; }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (!asked || now - asked > 800) { asked = now; heardAt = ac.currentTime; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && ac) { try { ac.close().catch(() => {}); } catch (e) {} ac = null; asked = 0; } });
+/* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
+   'playback' keeps the sound on when the iPad is in silent mode. */
+['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, wake, true));
+function tone(f, t, d, type, vol, f2) {
+  if (!save.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+  g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
+}
+let voiceReady = false;
+document.addEventListener('click', () => { /* iPads need the voice to be used first during a tap */
+  if (voiceReady || !save.voice || !('speechSynthesis' in window)) return;
+  voiceReady = true;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+}, true);
+function say(text) {
+  if (!save.voice || !('speechSynthesis' in window)) return;
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.resume(); const u = say.now = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .9; speechSynthesis.speak(u); } catch (e) {}
+}
+function toggles() { $('sound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off'); $('voice').textContent = 'Voice: ' + (save.voice ? 'On' : 'Off'); }
+['sound', 'voice'].forEach(k => $(k).addEventListener('click', () => { save[k] = !save[k]; store(); toggles(); }));
+
+const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]], 6: [[29, 24], [71, 24], [29, 50], [71, 50], [29, 76], [71, 76]] };
+/* Where each number sits on the cube, and how to turn the cube to bring it to the front. Opposite sides add up to 7. */
+const SIDE = { 1: '', 6: 'rotateY(180deg)', 2: 'rotateY(90deg)', 5: 'rotateY(-90deg)', 3: 'rotateX(90deg)', 4: 'rotateX(-90deg)' };
+const TURN = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
+let dice = [], busy = false, rolled = false;
+
+function make() {
+  while (save.faces.length < save.n) save.faces.push(pick(6) + 1);
+  save.faces.length = save.n;
+  $('table').innerHTML = save.faces.map(() => `<div class="die"><div class="shadow"></div><div class="hop"><div class="cube">${['', 'rotateY(90deg)', 'rotateX(90deg)'].map(t => `<div class="core" style="transform:${t}"></div>`).join('')}${[1, 2, 3, 4, 5, 6].map(f => `<div class="face" data-f="${f}"><svg viewBox="0 0 100 100">${PIPS[f].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${f === 1 ? 14 : 9.5}" fill="#fff"/>`).join('')}</svg></div>`).join('')}</div></div></div>`).join('');
+  dice = [...$('table').children].map((el, i) => ({ el, hop: el.querySelector('.hop'), cube: el.querySelector('.cube'), x: 0, y: 0, lean: 0, face: save.faces[i] }));
+  layout();
+  dice.forEach(d => turn(d, 0));
+  $('n').textContent = save.n === 1 ? '1 dice' : save.n + ' dice';
+  $('less').disabled = save.n === 1; $('more').disabled = save.n === MAX;
+}
+/* Make the dice as big as the space allows. */
+function layout() {
+  const W = $('table').clientWidth, H = $('table').clientHeight, n = dice.length;
+  let best = [0, 1];
+  for (let c = 1; c <= n; c++) { const s = Math.min(W / c, H / Math.ceil(n / c)); if (s > best[0] + .5) best = [s, c]; }
+  const cell = Math.min(best[0], 420), cols = best[1], rows = Math.ceil(n / cols), s = cell * .7;
+  dice.forEach((d, i) => {
+    const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols;
+    d.el.style.cssText = `width:${s}px;height:${s}px;--s:${s}px;left:${W / 2 + ((i % cols) - (inRow - 1) / 2) * cell - s / 2}px;top:${H / 2 + (r - (rows - 1) / 2) * cell - s / 2}px`;
+    d.el.querySelectorAll('.face').forEach(f => { f.style.transform = `${SIDE[f.dataset.f]} translateZ(${s / 2}px)`; });
+    d.size = s; pose(d);
+  });
+}
+function pose(d) { d.cube.style.transform = `translateZ(${-d.size / 2}px) rotateZ(${d.lean}deg) rotateX(${d.x}deg) rotateY(${d.y}deg)`; }
+/* Spin on for some whole turns, ending with the chosen number at the front. */
+function turn(d, ms) {
+  const [tx, ty] = TURN[d.face], spins = ms ? 360 * (2 + pick(2)) : 0;
+  const on = (now, want) => now + spins + (((want - now) % 360) + 360) % 360;
+  d.cube.style.transition = ms ? `transform ${ms}ms cubic-bezier(.15,.65,.25,1)` : 'none';
+  if (ms) { d.x = on(d.x, tx); d.y = on(d.y, ty); d.lean = pick(15) - 7; } else { d.x = tx; d.y = ty; }
+  pose(d);
+}
+function showTotal() { const t = save.faces.reduce((a, b) => a + b, 0); $('total').textContent = !rolled ? '' : save.n === 1 ? t : `${save.faces.length <= 6 ? save.faces.join(' + ') + ' = ' : 'Total '}${t}`; return t; }
+function roll() {
+  if (busy) return;
+  busy = true; $('total').textContent = '';
+  let last = 0;
+  dice.forEach((d, i) => {
+    d.face = save.faces[i] = pick(6) + 1;
+    const ms = calm ? 1 : 750 + pick(450); last = Math.max(last, ms);
+    turn(d, ms);
+    if (!calm) d.hop.animate([{ transform: 'none' }, { transform: `translate(${pick(21) - 10}%, -24%) scale(1.06)`, offset: .35 }, { transform: 'none', offset: .75 }, { transform: 'translateY(-4%)', offset: .87 }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
+    for (let k = 0; k < 3; k++) if (i < 6) tone(300 + pick(250), (ms * (.3 + k * .22) + pick(60)) / 1000, .05, 'triangle', .22, 180);
+  });
+  rolled = true; store();
+  setTimeout(() => { const t = showTotal(); tone(660, 0, .16, 'sine', .22); say(String(t)); busy = false; }, last + 60);
+}
+function change(by) { if (busy) return; const n = save.n + by; if (n < 1 || n > MAX) return; save.n = n; rolled = false; make(); showTotal(); store(); }
+$('roll').addEventListener('click', roll);
+$('table').addEventListener('click', roll);
+$('less').addEventListener('click', () => change(-1));
+$('more').addEventListener('click', () => change(1));
+addEventListener('resize', layout);
+['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+toggles(); make();
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let touched = false;
+  document.addEventListener('pointerdown', () => { touched = true; }, true);
+  /* A new version arrived: show it straight away, unless someone is already using the game. */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched && !busy) location.reload(); });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {}));
+}
+</script>
+</body>
+</html>
