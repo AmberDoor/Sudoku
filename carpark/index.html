@@ -117,6 +117,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd16f; ove
     <div id="opts">
     <p id="optsFor"></p>
     <div class="row"><span>Sounds</span><div class="seg" data-set="sound"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <div class="row"><span>Check the sound<small id="testResult" style="display:block;font-size:14px;color:#4c5a6e"></small></span><button id="testSound" style="flex:none">Test sound</button></div>
     <div class="row"><span>Voice at the end</span><div class="seg" data-set="voice"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
     <div class="row"><span>Helping hand</span><div class="seg" data-set="hint"><button data-v="6">Quick</button><button data-v="15">Slow</button><button data-v="0">Off</button></div></div>
     <div class="row"><span>Balloons</span><div class="seg" data-set="balloons"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
@@ -246,12 +247,23 @@ DATA.players.forEach(p => { if (!(p.level >= 0 && p.level < LEVELS.length)) p.le
 function store() { try { localStorage.setItem(KEY, JSON.stringify(DATA)); } catch (e) {} }
 
 /* ---------- sounds, made on the device ---------- */
-let ac;
 let voiceReady = false;
+let ac, asked = 0, heardAt = 0;
+/* iPads can leave the sound stopped, or "running" but silent, after the screen locks or another app is used.
+   So: start fresh after every break, and replace the sound engine if it is not really moving. */
 function wake() {
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {}
+  const now = performance.now();
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch (e) {}
+  try {
+    if (ac && asked && now - asked > 800 && (ac.state !== 'running' || ac.currentTime - heardAt < .05)) { ac.close().catch(() => {}); ac = null; }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); asked = 0; }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (!asked || now - asked > 800) { asked = now; heardAt = ac.currentTime; }
+  } catch (e) {}
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden && ac) { try { ac.close().catch(() => {}); } catch (e) {} ac = null; asked = 0; } });
 /* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
    'playback' keeps the sound on when the iPad is in silent mode. */
 ['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, () => {
@@ -279,7 +291,7 @@ const sfx = {
 };
 function say(text) {
   if (!save.voice || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .85; speechSynthesis.speak(u); } catch (e) {}
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.resume(); const u = say.now = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .85; speechSynthesis.speak(u); } catch (e) {}
 }
 
 /* ---------- drawings ---------- */
@@ -439,7 +451,6 @@ function tap(i) {
 
 function toBoard(e) { const m = game.getScreenCTM(); return [(e.clientX - m.e) / m.a / 100, (e.clientY - m.f) / m.d / 100]; }
 game.addEventListener('pointerdown', e => {
-  wake();
   if (busy || drag) return;
   const g = e.target.closest('.veh'); if (!g) return;
   const i = +g.dataset.i, [lo, hi] = rangeOf(vs, ps, i), [x, y] = toBoard(e);
@@ -586,6 +597,15 @@ $('settings').addEventListener('click', e => {
   else if (b.closest('[data-set]')) { save[b.parentNode.dataset.set] = JSON.parse(b.dataset.v); store(); drawSettings(); }
 });
 ['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
+/* ---------- sound test for grown-ups ---------- */
+$('testSound').addEventListener('click', () => {
+  if (!save.sound) { $('testResult').textContent = 'Sounds are turned off. Turn them on first.'; return; }
+  [523, 659, 784].forEach((f, i) => tone(f, i * .2, .35, 'sine', .4));
+  $('testResult').textContent = 'Playing...';
+  const t = ac ? ac.currentTime : 0;
+  setTimeout(() => { $('testResult').textContent = ac && ac.state === 'running' && ac.currentTime > t ? 'The game is playing sound. If you hear nothing, turn up the volume and check for headphones or a Bluetooth speaker.' : `The iPad is blocking sound (${ac ? ac.state : 'none'}). Tap Test sound again.`; }, 1000);
+});
 
 /* ---------- players: what is special to this game ---------- */
 const GAME = 'Car Park', HEADS = ['When', 'Level', 'Moves', 'Time', 'Helping hand'];

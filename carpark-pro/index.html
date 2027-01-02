@@ -123,7 +123,7 @@ button:focus-visible { outline: 3px solid var(--star); outline-offset: 2px; }
 <div id="menu" class="dlg" role="dialog" aria-label="Choose a puzzle"><div class="card">
   <div class="sub"><button data-view="puz">Puzzles</button><button data-view="people">Players and records</button></div>
   <div id="people"></div><div id="puz"><div id="tabs"></div><div id="grid"></div>
-  <div class="opts"><button id="optTime"></button><button id="optSound"></button></div>
+  <div class="opts"><button id="optTime"></button><button id="optSound"></button><button id="testSound">Test sound</button></div><p id="testResult" style="margin:10px 0 0"></p>
   </div>
   <div class="btns"><button id="menuHow">How to play</button><button id="menuClose" class="main">Back to puzzle</button></div>
 </div></div>
@@ -318,8 +318,22 @@ const level = () => SETS[save.set][idx()];
 const starsOf = (s, i) => save.stars[s + i] || 0;
 
 /* ---------- sound ---------- */
-let ac;
-function wake() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {} }
+let ac, asked = 0, heardAt = 0;
+/* iPads can leave the sound stopped, or "running" but silent, after the screen locks or another app is used.
+   So: start fresh after every break, and replace the sound engine if it is not really moving. */
+function wake() {
+  const now = performance.now();
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch (e) {}
+  try {
+    if (ac && asked && now - asked > 800 && (ac.state !== 'running' || ac.currentTime - heardAt < .05)) { ac.close().catch(() => {}); ac = null; }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); asked = 0; }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (!asked || now - asked > 800) { asked = now; heardAt = ac.currentTime; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && ac) { try { ac.close().catch(() => {}); } catch (e) {} ac = null; asked = 0; } });
 /* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
    'playback' keeps the sound on when the iPad is in silent mode. */
 ['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, wake, true));
@@ -430,7 +444,7 @@ async function finish() {
 }
 function toBoard(e) { const m = board.getScreenCTM(); return [(e.clientX - m.e) / m.a / 100, (e.clientY - m.f) / m.d / 100]; }
 board.addEventListener('pointerdown', e => {
-  wake(); if (busy || drag) return;
+  if (busy || drag) return;
   const g = e.target.closest('.veh'); if (!g) return;
   save.last = Date.now();
   const i = +g.dataset.i, [lo, hi] = rangeOf(vs, ps, i), [x, y] = toBoard(e);
@@ -494,6 +508,15 @@ $('grid').addEventListener('click', e => {
 });
 setInterval(() => { if (!document.hidden && save.hist.length && !document.querySelector('.dlg.on, #who.on')) { save.secs++; $('time').textContent = clock(save.secs); if (save.secs % 5 === 0) store(); } }, 1000);
 ['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
+/* ---------- sound test for grown-ups ---------- */
+$('testSound').addEventListener('click', () => {
+  if (!save.sound) { $('testResult').textContent = 'Sounds are turned off. Turn them on first.'; return; }
+  [523, 659, 784].forEach((f, i) => tone(f, i * .2, .35, 'sine', .4));
+  $('testResult').textContent = 'Playing...';
+  const t = ac ? ac.currentTime : 0;
+  setTimeout(() => { $('testResult').textContent = ac && ac.state === 'running' && ac.currentTime > t ? 'The game is playing sound. If you hear nothing, turn up the volume and check for headphones or a Bluetooth speaker.' : `The iPad is blocking sound (${ac ? ac.state : 'none'}). Tap Test sound again.`; }, 1000);
+});
 
 /* ---------- players: what is special to this game ---------- */
 const GAME = 'Car Park Pro', HEADS = ['When', 'Puzzle', 'Moves', 'Stars', 'Time', 'Hints'];
