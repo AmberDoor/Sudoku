@@ -570,7 +570,15 @@ showBadge();
 load(false);
 if (DATA.players.length > 1) askWho();
 else if (!save.seen) $('help').classList.add('on');
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let touched = false;
+  document.addEventListener('pointerdown', () => { touched = true; }, true);
+  /* A new version arrived: show it straight away, unless someone is already using the game. */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched && !save.hist.length && !busy) location.reload(); });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {}));
+}
 </script>
 </body>
 </html>
