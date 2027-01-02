@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Scoreboard" />
+<title>Scoreboard</title>
+<meta name="description" content="Keep score for 2 to 6 players. Tap to add points. Free, with no ads." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Scoreboard" />
+<meta property="og:description" content="Keep score for 2 to 6 players. Tap to add points. Free, with no ads." />
+<meta property="og:url" content="https://amberdoor.github.io/Sudoku/scoreboard/" />
+<meta property="og:image" content="https://amberdoor.github.io/Sudoku/scoreboard/icon.png" />
+<meta property="og:image:width" content="512" />
+<meta property="og:image:height" content="512" />
+<meta name="theme-color" content="#efece5" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #efece5; color: #22303c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
+button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; min-height: 48px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #23425f; outline-offset: 2px; }
+#top { display: flex; justify-content: flex-end; gap: 10px; }
+#app { height: 100dvh; padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+#app { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; }
+#top { justify-content: space-between; }
+#top div { display: flex; gap: 10px; }
+#tiles { display: grid; gap: 12px; min-height: 0; }
+.tile { position: relative; container-type: size; border-radius: 20px; color: #fff; overflow: hidden; cursor: pointer; display: grid; place-items: center; min-height: 0; transition: filter .12s; }
+.tile:active { filter: brightness(1.12); }
+.tile .score { font-size: 90px; font-size: min(62cqh, calc(118cqw / var(--len))); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.tile .name { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 16px); min-height: 44px; background: #ffffff26; border: 0; color: #fff; font-size: clamp(16px, 2.6vmin, 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .less { position: absolute; left: 8px; bottom: 8px; width: 56px; min-height: 52px; padding: 0; background: #ffffff26; border: 0; color: #fff; font-size: 30px; line-height: 1; }
+.tile .lead { position: absolute; right: 14px; bottom: 16px; font-weight: 700; font-size: 16px; opacity: 0; }
+.tile.first .lead { opacity: 1; } .tile.first { box-shadow: inset 0 0 0 5px #e6bd5a; }
+.float { position: absolute; right: 18px; top: 56px; font-size: 34px; font-weight: 800; pointer-events: none; }
+@container (max-height: 170px) { .tile .score { font-size: min(50cqh, calc(92cqw / var(--len))); justify-self: end; margin: 26px 14px 0 50px; } .tile .name { top: 5px; left: 5px; min-height: 32px; font-size: 15px; padding: 0 10px; } .tile .less { left: 5px; bottom: 5px; width: 44px; min-height: 42px; } .tile .lead { display: none; } .float { top: 8px; font-size: 24px; } }
+#bar { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+#steps { display: flex; gap: 6px; background: #fff; border: 1px solid #d5d0c5; border-radius: 16px; padding: 6px; }
+#steps button { border: 0; min-width: 62px; min-height: 54px; font-size: 21px; background: #efece5; } #steps button.sel { background: #23425f; color: #fff; }
+#undo { min-height: 66px; padding: 0 26px; font-size: 18px; }
+#rows label { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; } #rows i { width: 30px; height: 30px; border-radius: 50%; flex: none; }
+#pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #pad button { min-height: 64px; font-size: 26px; background: #efece5; border: 0; }
+#shown { font-size: 54px; font-weight: 800; text-align: center; min-height: 66px; font-variant-numeric: tabular-nums; }
+.two { display: flex; gap: 10px; margin-top: 14px; } .two button { flex: 1; min-height: 56px; font-size: 18px; }
+@media (max-width: 480px) { #steps button { min-width: 48px; font-size: 18px; } #undo { padding: 0 16px; min-height: 50px; } #bar { gap: 6px; } #top button { padding: 0 12px; } }
+.veil { position: fixed; inset: 0; display: none; place-items: center; padding: 16px; background: #22303c80; z-index: 5; }
+.veil.on { display: grid; }
+.card { background: #fff; border-radius: 20px; padding: 22px; width: min(520px, 100%); max-height: 94dvh; overflow: auto; touch-action: pan-y; }
+.card h1 { margin: 0 0 14px; font-size: 24px; }
+.card p { margin: 0 0 14px; color: #4c5a6e; font-size: 16px; line-height: 1.45; }
+.main { background: #23425f; color: #fff; border: 0; }
+button:disabled { opacity: .45; }
+input { font: inherit; font-size: 19px; color: inherit; background: #fff; border: 2px solid #cfcabf; border-radius: 12px; padding: 8px 12px; min-height: 48px; width: 100%; user-select: text; -webkit-user-select: text; }
+.step { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 18px; margin-bottom: 14px; }
+.step span { display: flex; align-items: center; gap: 8px; } .step b { min-width: 44px; text-align: center; font-size: 22px; } .step button { width: 52px; padding: 0; font-size: 26px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><button id="players">Players</button><div><button id="sound"></button><button id="fresh">New game</button></div></div>
+  <div id="tiles"></div>
+  <div id="bar"><div id="steps"></div><button id="undo">Undo</button></div>
+</div>
+<div id="setup" class="veil" role="dialog" aria-label="Players"><div class="card"><h1>Players</h1>
+  <div class="step">How many<span><button id="fewer" aria-label="One player fewer">&minus;</button><b id="count"></b><button id="more" aria-label="One more player">+</button></span></div>
+  <div id="rows"></div>
+  <label style="font-weight:700;display:block;margin:6px 0">First to reach (leave empty for no limit)<input id="target" type="number" inputmode="numeric" min="1" max="99999" style="margin-top:8px"></label>
+  <button id="done" class="main" style="width:100%;min-height:56px;margin-top:8px">Done</button></div></div>
+<div id="type" class="veil" role="dialog" aria-label="Type the points"><div class="card" style="width:min(380px,100%)"><h1 id="typeName"></h1><div id="shown"></div><div id="pad"></div><div class="two"><button id="typeNo">Cancel</button><button id="typeYes" class="main">Add points</button></div></div></div>
+<div id="won" class="veil" role="dialog" aria-label="Winner"><div class="card" style="text-align:center"><h1 id="wonName" style="font-size:36px;overflow-wrap:anywhere"></h1><p id="wonText" style="font-size:19px"></p><div class="two"><button id="wonKeep">Keep playing</button><button id="wonNew" class="main">New game</button></div></div></div>
+<script>
+const $ = id => document.getElementById(id);
+function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+/* A fair random whole number from 0 to n - 1. */
+function pick(n) {
+  const top = Math.floor(4294967296 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= top);
+  return a[0] % n;
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY = 'scoreboard_v1', MAX = 6, COLS = ['#2f5878', '#a4523c', '#4f7358', '#8a6a1f', '#75506f', '#4c6b78'];
+const save = { n: 2, names: [], scores: [0, 0, 0, 0, 0, 0], step: 1, target: 0, past: [], won: false, sound: true };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+let ac, asked = 0, heardAt = 0;
+/* iPads can leave the sound stopped, or "running" but silent, after the screen locks or another app is used.
+   So: start fresh after every break, and replace the sound engine if it is not really moving. */
+function wake() {
+  const now = performance.now();
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch (e) {}
+  try {
+    if (ac && asked && now - asked > 800 && (ac.state !== 'running' || ac.currentTime - heardAt < .05)) { ac.close().catch(() => {}); ac = null; }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); asked = 0; }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (!asked || now - asked > 800) { asked = now; heardAt = ac.currentTime; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && ac) { try { ac.close().catch(() => {}); } catch (e) {} ac = null; asked = 0; } });
+/* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
+   'playback' keeps the sound on when the iPad is in silent mode. */
+['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, wake, true));
+function tone(f, t, d, type, vol, f2) {
+  if (!save.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+  g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
+}
+/* Keep the screen on while playing. */
+let lock = null;
+async function awake() { try { if (!lock && navigator.wakeLock && !document.hidden) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {} }
+document.addEventListener('click', awake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) awake(); });
+
+const nameOf = i => (save.names[i] || '').trim() || 'Player ' + (i + 1);
+function build() {
+  const wide = innerWidth > innerHeight, c = wide ? (save.n <= 3 ? save.n : Math.ceil(save.n / 2)) : save.n <= 3 ? 1 : 2, r = Math.ceil(save.n / c);
+  $('tiles').style.gridTemplate = `repeat(${r}, minmax(0, 1fr)) / repeat(${c * 2}, minmax(0, 1fr))`;
+  $('tiles').replaceChildren(...Array.from({ length: save.n }, (_, i) => {
+    const t = document.createElement('div'); t.className = 'tile'; t.dataset.i = i; t.style.background = COLS[i];
+    t.style.gridColumn = 'span 2'; if (save.n === 5 && i === c * (r - 1)) t.style.gridColumn = '2 / span 2';
+    t.innerHTML = '<button class="name"></button><div class="score"></div><button class="less" aria-label="Take points away">&minus;</button><span class="lead">Leading</span>'; return t;
+  }));
+  show();
+}
+function show() {
+  const s = save.scores.slice(0, save.n), top = Math.max(...s), alone = s.filter(x => x === top).length === 1;
+  [...$('tiles').children].forEach((t, i) => {
+    t.querySelector('.name').textContent = nameOf(i); const e = t.querySelector('.score'); e.textContent = s[i]; e.style.setProperty('--len', Math.max(2, String(s[i]).length));
+    t.classList.toggle('first', alone && s[i] === top);
+  });
+  $('steps').innerHTML = [1, 2, 5, 10, 'type'].map(v => `<button data-v="${v}" class="${String(v) === String(save.step) ? 'sel' : ''}">${v === 'type' ? 'Type' : '+' + v}</button>`).join('');
+  $('undo').disabled = !save.past.length; $('sound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off');
+}
+function add(i, d) {
+  if (!d) return;
+  save.scores[i] += d; save.past.push([i, d]); if (save.past.length > 300) save.past.shift(); store(); show();
+  tone(d > 0 ? 620 : 330, 0, .1, 'sine', .28, d > 0 ? 780 : 250);
+  const t = $('tiles').children[i], f = document.createElement('div'); f.className = 'float'; f.textContent = (d > 0 ? '+' : '\u2212') + Math.abs(d); t.append(f);
+  f.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: calm ? 'none' : 'translateY(-26px)' }], { duration: 800 }).onfinish = () => f.remove();
+  if (save.target && !save.won && save.scores[i] >= save.target) {
+    save.won = true; store(); $('wonName').textContent = nameOf(i) + ' wins!'; $('wonText').textContent = `${save.scores[i]} points`;
+    [523, 659, 784, 1047].forEach((q, k) => tone(q, k * .14, .4, 'sine', .3)); setTimeout(() => $('won').classList.add('on'), 350);
+  }
+}
+let who = 0, sign = 1, typed = '';
+$('tiles').addEventListener('click', e => {
+  const t = e.target.closest('.tile'); if (!t) return; const i = +t.dataset.i;
+  if (e.target.closest('.name')) return setup(i);
+  const d = e.target.closest('.less') ? -1 : 1;
+  if (save.step === 'type') { who = i; sign = d; typed = ''; $('typeName').textContent = nameOf(i); $('typeYes').textContent = d > 0 ? 'Add points' : 'Take away'; pad(); $('type').classList.add('on'); }
+  else add(i, d * save.step);
+});
+function pad() { $('shown').textContent = typed ? (sign < 0 ? '\u2212' : '+') + typed : ''; $('typeYes').disabled = !+typed; }
+$('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '+/\u2212', 0, '\u232b'].map(k => `<button>${k}</button>`).join('');
+$('pad').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.textContent; if (k === '\u232b') typed = typed.slice(0, -1); else if (k[0] === '+') { sign = -sign; $('typeYes').textContent = sign > 0 ? 'Add points' : 'Take away'; } else if (typed.length < 5) typed = String(+(typed + k)); pad(); });
+$('typeNo').addEventListener('click', () => $('type').classList.remove('on'));
+$('typeYes').addEventListener('click', () => { $('type').classList.remove('on'); add(who, sign * +typed); });
+$('steps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { save.step = b.dataset.v === 'type' ? 'type' : +b.dataset.v; store(); show(); } });
+$('undo').addEventListener('click', () => { const p = save.past.pop(); if (!p) return; save.scores[p[0]] -= p[1]; if (save.target && Math.max(...save.scores.slice(0, save.n)) < save.target) save.won = false; store(); show(); });
+$('sound').addEventListener('click', () => { save.sound = !save.sound; store(); show(); });
+let sure = 0;
+function newGame() { save.scores = save.scores.map(() => 0); save.past = []; save.won = false; store(); show(); }
+$('fresh').addEventListener('click', () => { clearTimeout(sure); if ($('fresh').dataset.sure) { delete $('fresh').dataset.sure; $('fresh').textContent = 'New game'; newGame(); } else { $('fresh').dataset.sure = 1; $('fresh').textContent = 'Tap again to clear'; sure = setTimeout(() => { delete $('fresh').dataset.sure; $('fresh').textContent = 'New game'; }, 3000); } });
+$('wonKeep').addEventListener('click', () => $('won').classList.remove('on'));
+$('wonNew').addEventListener('click', () => { $('won').classList.remove('on'); newGame(); });
+function rows() {
+  $('count').textContent = save.n; $('fewer').disabled = save.n <= 2; $('more').disabled = save.n >= MAX;
+  $('rows').replaceChildren(...Array.from({ length: save.n }, (_, i) => { const l = document.createElement('label'), c = document.createElement('i'), t = document.createElement('input'); c.style.background = COLS[i]; t.value = save.names[i] || ''; t.placeholder = 'Player ' + (i + 1); t.maxLength = 18; t.autocomplete = 'off'; t.addEventListener('input', () => { save.names[i] = t.value; store(); }); l.append(c, t); return l; }));
+}
+function setup(i) { rows(); $('target').value = save.target || ''; $('setup').classList.add('on'); if (i >= 0) $('rows').querySelectorAll('input')[i].focus(); }
+$('players').addEventListener('click', () => setup());
+['fewer', 'more'].forEach(k => $(k).addEventListener('click', () => { save.n += k === 'more' ? 1 : -1; store(); rows(); }));
+$('done').addEventListener('click', () => { document.activeElement.blur(); save.target = Math.max(0, Math.min(99999, Math.round(+$('target').value) || 0)); save.past = save.past.filter(p => p[0] < save.n); for (let i = save.n; i < MAX; i++) save.scores[i] = 0; save.won = !!save.target && Math.max(...save.scores.slice(0, save.n)) >= save.target; store(); $('setup').classList.remove('on'); scrollTo(0, 0); build(); });
+addEventListener('resize', () => { if (!$('setup').classList.contains('on')) build(); });
+['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+build();
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let touched = false;
+  document.addEventListener('pointerdown', () => { touched = true; }, true);
+  /* A new version arrived: show it straight away, unless someone is already using the game. */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched && !save.past.length) location.reload(); });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {}));
+}
+</script>
+</body>
+</html>

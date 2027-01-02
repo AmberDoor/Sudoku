@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Bingo Caller" />
+<title>Bingo Caller</title>
+<meta name="description" content="Calls bingo numbers out loud, and makes cards to print. Free, with no ads." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Bingo Caller" />
+<meta property="og:description" content="Calls bingo numbers out loud, and makes cards to print. Free, with no ads." />
+<meta property="og:url" content="https://amberdoor.github.io/Sudoku/bingo/" />
+<meta property="og:image" content="https://amberdoor.github.io/Sudoku/bingo/icon.png" />
+<meta property="og:image:width" content="512" />
+<meta property="og:image:height" content="512" />
+<meta name="theme-color" content="#efece5" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #efece5; color: #22303c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
+button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; min-height: 48px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #23425f; outline-offset: 2px; }
+#top { display: flex; justify-content: flex-end; gap: 10px; }
+#app { height: 100dvh; padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+#app { display: grid; gap: 14px; grid-template-rows: auto auto 1fr auto; grid-template-areas: "top" "ball" "board" "acts"; }
+#top { grid-area: top; flex-wrap: wrap; } #kind { margin-right: auto; }
+#call { grid-area: ball; display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 0; }
+#ball { --b: min(34dvh, 62vw); width: var(--b); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; align-content: center; cursor: pointer; color: #22303c; background: radial-gradient(circle at 50% 46%, #fffdf7 0 47%, transparent 47.6%), radial-gradient(circle at 34% 28%, #ffffff66, transparent 32%), var(--c, #2f5878); box-shadow: 0 10px 24px #00000038; }
+#ball small { font-size: calc(var(--b) * .1); font-weight: 800; line-height: 1; height: 1em; } #ball b { font-size: calc(var(--b) * .31); line-height: 1; font-variant-numeric: tabular-nums; }
+#ball.start b { font-size: calc(var(--b) * .1); }
+#last { display: flex; gap: 8px; min-height: 46px; align-items: center; color: #4c5a6e; font-size: 16px; } #last i { font-style: normal; font-weight: 800; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 18px; }
+#go { display: flex; gap: 10px; width: 100%; max-width: 460px; }
+#next { flex: 2; min-height: 78px; font-size: clamp(24px, 4.4vmin, 34px); border-radius: 16px; box-shadow: 0 4px 0 #162c41; } #next:active { transform: translateY(4px); box-shadow: none; }
+#auto { flex: 1; min-height: 78px; padding: 0 10px; }
+#board { grid-area: board; min-height: 0; background: #fff; border: 1px solid #d5d0c5; border-radius: 16px; padding: 10px; display: grid; gap: 4px; }
+#board span { display: grid; place-items: center; border-radius: 7px; font-weight: 700; font-size: clamp(11px, 2.1vmin, 24px); color: #8b938f; background: #f3f0e9; min-width: 0; min-height: 0; font-variant-numeric: tabular-nums; }
+#board span.on { color: #fff; } #board span.now { outline: 4px solid #e0aa3a; outline-offset: -1px; } #board span.head { background: none; color: #22303c; font-weight: 800; }
+#acts { grid-area: acts; display: flex; gap: 10px; } #acts button { flex: 1; padding: 0 8px; min-height: 54px; }
+@media (orientation: landscape) { #app { grid-template-columns: minmax(300px, 34vw) 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "top top" "ball board" "ball acts"; } #ball { --b: min(28vw, 50dvh); } }
+@media (max-width: 480px) { #top { gap: 6px; } #top button { padding: 0 10px; font-size: 15px; } #board { gap: 2px; padding: 6px; } #board span { border-radius: 4px; } }
+.seg { display: grid; gap: 8px; margin-bottom: 14px; } .seg button { min-height: 62px; text-align: left; } .seg small { display: block; font-weight: 400; } .seg button.sel { background: #23425f; color: #fff; }
+.tick { border-collapse: collapse; margin: 0 auto 12px; } .tick td { border: 1.5px solid #9a958a; width: 46px; height: 46px; text-align: center; font-weight: 800; font-size: 19px; padding: 0; } .tick td.hit { background: #4f7358; color: #fff; } .tick td.none { background: #e7e3da; } .tick td.free { background: #4f7358; color: #fff; font-size: 12px; }
+#verdict { font-weight: 800; font-size: 22px; text-align: center; min-height: 30px; color: #22303c; }
+.two { display: flex; gap: 10px; margin-top: 14px; } .two button { flex: 1; min-height: 56px; }
+@media (max-width: 480px) { .tick td { width: 33px; height: 38px; font-size: 16px; } }
+.veil { position: fixed; inset: 0; display: none; place-items: center; padding: 16px; background: #22303c80; z-index: 5; }
+.veil.on { display: grid; }
+.card { background: #fff; border-radius: 20px; padding: 22px; width: min(520px, 100%); max-height: 94dvh; overflow: auto; touch-action: pan-y; }
+.card h1 { margin: 0 0 14px; font-size: 24px; }
+.card p { margin: 0 0 14px; color: #4c5a6e; font-size: 16px; line-height: 1.45; }
+.main { background: #23425f; color: #fff; border: 0; }
+button:disabled { opacity: .45; }
+input { font: inherit; font-size: 19px; color: inherit; background: #fff; border: 2px solid #cfcabf; border-radius: 12px; padding: 8px 12px; min-height: 48px; width: 100%; user-select: text; -webkit-user-select: text; }
+.step { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 18px; margin-bottom: 14px; }
+.step span { display: flex; align-items: center; gap: 8px; } .step b { min-width: 44px; text-align: center; font-size: 22px; } .step button { width: 52px; padding: 0; font-size: 26px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><button id="kind"></button><button id="sound"></button><button id="voice"></button></div>
+  <div id="call"><div id="ball" aria-live="polite"><small></small><b></b></div><div id="last"></div><div id="go"><button id="next" class="main">Next</button><button id="auto"></button></div></div>
+  <div id="board"></div>
+  <div id="acts"><button id="check">Check a card</button><button id="cards">Print cards</button><button id="fresh">New game</button></div>
+</div>
+<div id="dKind" class="veil" role="dialog" aria-label="Choose a game"><div class="card"><h1>Choose a game</h1><div class="seg" id="kinds"></div><p id="kindNote"></p><button id="kindNo" style="width:100%;min-height:56px">Back to game</button></div></div>
+<div id="dCheck" class="veil" role="dialog" aria-label="Check a card"><div class="card"><h1>Check a card</h1><p>Type the number printed on the card. Called numbers show in green.</p><input id="cardNo" type="number" inputmode="numeric" min="1" max="999" placeholder="Card number"><div id="ticket" style="margin-top:14px;overflow:auto"></div><div id="verdict"></div><div class="two"><button id="checkNo" class="main">Back to game</button></div></div></div>
+<div id="dCards" class="veil" role="dialog" aria-label="Print cards"><div class="card"><h1>Print cards</h1><p id="cardsNote"></p><div class="step">How many cards<span><button id="fewer" aria-label="Fewer cards">&minus;</button><b id="count"></b><button id="more" aria-label="More cards">+</button></span></div><div class="two"><button id="cardsNo">Close</button><button id="make" class="main">Make cards</button></div></div></div>
+<script>
+const $ = id => document.getElementById(id);
+function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+/* A fair random whole number from 0 to n - 1. */
+function pick(n) {
+  const top = Math.floor(4294967296 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= top);
+  return a[0] % n;
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY = 'bingo_v1';
+const save = { kind: 90, called: [], sound: true, voice: true, cards: 10 };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+let ac, asked = 0, heardAt = 0;
+/* iPads can leave the sound stopped, or "running" but silent, after the screen locks or another app is used.
+   So: start fresh after every break, and replace the sound engine if it is not really moving. */
+function wake() {
+  const now = performance.now();
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch (e) {}
+  try {
+    if (ac && asked && now - asked > 800 && (ac.state !== 'running' || ac.currentTime - heardAt < .05)) { ac.close().catch(() => {}); ac = null; }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); asked = 0; }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (!asked || now - asked > 800) { asked = now; heardAt = ac.currentTime; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && ac) { try { ac.close().catch(() => {}); } catch (e) {} ac = null; asked = 0; } });
+/* iPads only allow sound from the moment a finger lifts, so unlock on every kind of release.
+   'playback' keeps the sound on when the iPad is in silent mode. */
+['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, wake, true));
+function tone(f, t, d, type, vol, f2) {
+  if (!save.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+  g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
+}
+let voiceReady = false;
+document.addEventListener('click', () => { /* iPads need the voice to be used first during a tap */
+  if (voiceReady || !save.voice || !('speechSynthesis' in window)) return;
+  voiceReady = true;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+}, true);
+function say(text) {
+  if (!save.voice || !('speechSynthesis' in window)) return;
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.resume(); const u = say.now = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .9; speechSynthesis.speak(u); } catch (e) {}
+}
+function toggles() { $('sound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off'); $('voice').textContent = 'Voice: ' + (save.voice ? 'On' : 'Off'); }
+['sound', 'voice'].forEach(k => $(k).addEventListener('click', () => { save[k] = !save[k]; store(); toggles(); }));
+/* Keep the screen on while playing. */
+let lock = null;
+async function awake() { try { if (!lock && navigator.wakeLock && !document.hidden) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {} }
+document.addEventListener('click', awake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) awake(); });
+
+const COLS = ['#2f5878', '#a4523c', '#4f7358', '#8a6a1f', '#75506f', '#4c6b78', '#7a4a3a', '#3f6f72', '#5d6470'];
+const KINDS = {
+  90: { name: '1 to 90', about: 'British style. Cards have 3 rows.', per: 5 },
+  75: { name: '1 to 75', about: 'American style. B-I-N-G-O cards with 5 rows.', per: 4 },
+  30: { name: '1 to 30', about: 'Short and easy. Cards have 9 numbers.', per: 6 }
+};
+if (!KINDS[save.kind]) save.kind = 90;
+if (!Array.isArray(save.called)) save.called = [];
+const letter = n => save.kind === 75 ? 'BINGO'[Math.floor((n - 1) / 15)] : '';
+const colour = n => COLS[save.kind === 75 ? Math.floor((n - 1) / 15) : save.kind === 90 ? Math.min(8, Math.floor(n / 10)) : Math.floor((n - 1) / 10)];
+let busy = false, every = 0, timer = 0;
+
+/* ---------- calling ---------- */
+function show() {
+  const c = save.called, n = c[c.length - 1], left = save.kind - c.length;
+  $('kind').textContent = 'Game: ' + KINDS[save.kind].name;
+  if (!busy) face(n);
+  $('last').innerHTML = c.length > 1 ? 'Before: ' + c.slice(-6, -1).reverse().map(x => `<i style="background:${colour(x)}">${x}</i>`).join('') : `${left} numbers ready`;
+  const cols = save.kind === 75 ? 16 : save.kind === 90 ? 10 : 6, set = new Set(c);
+  $('board').style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`; $('board').style.gridAutoRows = 'minmax(0, 1fr)';
+  $('board').innerHTML = Array.from({ length: save.kind }, (_, i) => i + 1).map(x => (save.kind === 75 && x % 15 === 1 ? `<span class="head">${letter(x)}</span>` : '') + `<span class="${set.has(x) ? 'on' : ''} ${x === n && !busy ? 'now' : ''}" ${set.has(x) ? `style="background:${colour(x)}"` : ''}>${x}</span>`).join('');
+  $('next').textContent = left ? 'Next' : 'All called'; $('next').disabled = !left || busy; $('auto').disabled = !left;
+  $('auto').textContent = every ? `Auto: ${every} sec` : 'Auto: Off';
+}
+function face(n) { const b = $('ball'); b.classList.toggle('start', !n); b.style.setProperty('--c', n ? colour(n) : COLS[0]); b.children[0].textContent = n ? letter(n) : ''; b.children[1].textContent = n || 'Tap Next'; }
+const WORDS = n => save.kind === 75 ? `${letter(n)}. ${n}.` : n < 10 ? `Number ${n}.` : `${n}. ${[...String(n)].join(', ')}.`;
+function call() {
+  const left = Array.from({ length: save.kind }, (_, i) => i + 1).filter(x => !save.called.includes(x));
+  if (busy || !left.length) return;
+  busy = true; sure(false); clearTimeout(timer);
+  const n = left[pick(left.length)]; $('next').disabled = true;
+  const spins = calm ? 0 : 7; let k = 0;
+  (function spin() {
+    if (k++ < spins) { face(left[pick(left.length)]); tone(300 + pick(260), 0, .05, 'triangle', .16, 190); setTimeout(spin, 75); return; }
+    save.called.push(n); store(); busy = false; show(); tone(660, 0, .22, 'sine', .28); say(WORDS(n));
+    if (!calm) $('ball').animate([{ transform: 'scale(.9)' }, { transform: 'scale(1.05)' }, { transform: 'none' }], { duration: 260 });
+    plan();
+  })();
+}
+function plan() { clearTimeout(timer); if (every && save.called.length < save.kind) timer = setTimeout(() => { if (document.hidden || document.querySelector('.veil.on')) plan(); else call(); }, every * 1000); else if (every) { every = 0; show(); } }
+$('next').addEventListener('click', call); $('ball').addEventListener('click', call);
+$('auto').addEventListener('click', () => { every = every === 0 ? 10 : every === 10 ? 6 : 0; show(); if (every && !save.called.length) call(); else plan(); });
+function sure(on) { const b = $('fresh'); if (on) b.dataset.sure = 1; else delete b.dataset.sure; b.textContent = on ? 'Tap again to clear' : 'New game'; }
+$('fresh').addEventListener('click', () => { if (busy) return; if (!$('fresh').dataset.sure && save.called.length) { sure(true); setTimeout(() => sure(false), 3000); return; } sure(false); every = 0; clearTimeout(timer); save.called = []; store(); show(); });
+const open = id => $(id).classList.add('on'), shut = id => { document.activeElement.blur(); $(id).classList.remove('on'); scrollTo(0, 0); };
+$('kind').addEventListener('click', () => { if (busy) return; $('kinds').innerHTML = [90, 75, 30].map(k => `<button data-k="${k}" class="${k === save.kind ? 'sel' : ''}">${KINDS[k].name}<small>${KINDS[k].about}</small></button>`).join(''); $('kindNote').textContent = save.called.length ? 'Changing the game clears the numbers called so far.' : ''; open('dKind'); });
+$('kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (+b.dataset.k !== save.kind) { save.kind = +b.dataset.k; save.called = []; every = 0; clearTimeout(timer); store(); } shut('dKind'); show(); });
+$('kindNo').addEventListener('click', () => shut('dKind'));
+
+/* ---------- cards. A card number always gives the same card, so any printed card can be checked ---------- */
+function dealer(seed) { let a = seed >>> 0; return n => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * n); }; }
+function cardOf(kind, no) {
+  const r = dealer(kind * 100003 + no * 7919), some = (lo, hi, k) => { const a = []; while (a.length < k) { const x = lo + r(hi - lo + 1); if (!a.includes(x)) a.push(x); } return a; };
+  if (kind === 75) { const c = [0, 1, 2, 3, 4].map(i => some(i * 15 + 1, i * 15 + 15, 5)); return [0, 1, 2, 3, 4].map(y => c.map((v, x) => x === 2 && y === 2 ? 'FREE' : v[y])); }
+  if (kind === 30) { const c = [0, 1, 2].map(i => some(i * 10 + 1, i * 10 + 10, 3).sort((a, b) => a - b)); return [0, 1, 2].map(y => c.map(v => v[y])); }
+  for (;;) { /* 90: five numbers in each row, one to three in each column */
+    const g = [0, 1, 2].map(() => { const on = some(0, 8, 5); return Array.from({ length: 9 }, (_, x) => on.includes(x)); });
+    const n = Array.from({ length: 9 }, (_, x) => g.filter(y => y[x]).length); if (n.includes(0)) continue;
+    const c = n.map((k, x) => some(x === 0 ? 1 : x * 10, x === 8 ? 90 : x * 10 + 9, k).sort((a, b) => a - b));
+    return g.map(y => y.map((on, x) => on ? c[x].shift() : null));
+  }
+}
+function judge(card) {
+  const hit = v => v === 'FREE' || save.called.includes(v), lines = [];
+  card.forEach(r => lines.push(r.filter(v => v !== null)));
+  if (save.kind !== 90) { card[0].forEach((_, x) => lines.push(card.map(r => r[x]))); lines.push(card.map((r, i) => r[i]), card.map((r, i) => r[r.length - 1 - i])); }
+  return { full: card.flat().every(v => v === null || hit(v)), lines: lines.filter(l => l.every(hit)).length, hit };
+}
+function checkCard() {
+  const no = Math.round(+$('cardNo').value); $('ticket').innerHTML = ''; $('verdict').textContent = '';
+  if (!(no >= 1 && no <= 999)) return;
+  const c = cardOf(save.kind, no), j = judge(c);
+  $('ticket').innerHTML = '<table class="tick">' + c.map(r => '<tr>' + r.map(v => `<td class="${v === null ? 'none' : v === 'FREE' ? 'free' : j.hit(v) ? 'hit' : ''}">${v === null ? '' : v}</td>`).join('') + '</tr>').join('') + '</table>';
+  $('verdict').textContent = j.full ? 'Full house! All numbers called.' : j.lines ? `${j.lines} ${j.lines === 1 ? 'line' : 'lines'} complete.` : 'No line yet.';
+}
+$('check').addEventListener('click', () => { $('cardNo').value = ''; checkCard(); open('dCheck'); });
+$('cardNo').addEventListener('input', checkCard); $('checkNo').addEventListener('click', () => shut('dCheck'));
+
+/* ---------- printing: a PDF of A4 pages ---------- */
+let pdf = null;
+function pageOf(first, last) {
+  const W = 1654, H = 2339, c = document.createElement('canvas'), x = c.getContext('2d'), k = save.kind, two = k !== 90, rows = two ? KINDS[k].per / 2 : KINDS[k].per;
+  c.width = W; c.height = H; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const bw = (W - 120) / (two ? 2 : 1), bh = (H - 120) / rows;
+  for (let no = first; no <= last; no++) {
+    const i = no - first, X = 60 + (two ? i % 2 : 0) * bw, Y = 60 + Math.floor(two ? i / 2 : i) * bh, g = cardOf(k, no), cols = g[0].length, top = k === 75 ? 150 : 74;
+    const s = Math.min((bw - 70) / cols, (bh - top - 50) / g.length), gx = X + (bw - s * cols) / 2, gy = Y + top + (bh - top - s * g.length) / 2 - 10;
+    x.fillStyle = '#22303c'; x.font = '700 34px Arial, sans-serif'; x.textAlign = 'left'; x.fillText('BINGO', gx, gy - (k === 75 ? 124 : 36)); x.textAlign = 'right'; x.fillText('Card ' + no, gx + s * cols, gy - (k === 75 ? 124 : 36)); x.textAlign = 'center';
+    if (k === 75) { x.font = `800 ${s * .5}px Arial, sans-serif`; [...'BINGO'].forEach((l, q) => { x.fillStyle = COLS[q]; x.fillText(l, gx + (q + .5) * s, gy - 50); }); }
+    g.forEach((r, yy) => r.forEach((v, xx) => {
+      const a = gx + xx * s, b = gy + yy * s; if (v === null) { x.fillStyle = '#dcd8ce'; x.fillRect(a, b, s, s); }
+      x.strokeStyle = '#22303c'; x.lineWidth = 3; x.strokeRect(a, b, s, s);
+      if (v !== null) { x.fillStyle = '#111'; x.font = `700 ${s * (v === 'FREE' ? .26 : .5)}px Arial, sans-serif`; x.fillText(v, a + s / 2, b + s / 2 + 2); }
+    }));
+    x.lineWidth = 7; x.strokeRect(gx, gy, s * cols, s * g.length);
+  }
+  return new Promise(r => c.toBlob(async b => r({ W, H, data: new Uint8Array(await b.arrayBuffer()) }), 'image/jpeg', .85));
+}
+function pdfOf(pages) {
+  const parts = [], at = []; let size = 0; const enc = new TextEncoder();
+  const put = v => { const b = typeof v === 'string' ? enc.encode(v) : v; parts.push(b); size += b.length; }, obj = (n, f) => { at[n] = size; put(`${n} 0 obj\n`); f(); put('\nendobj\n'); };
+  put('%PDF-1.4\n'); const N = pages.length;
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put(`<< /Type /Pages /Count ${N} /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`));
+  pages.forEach((p, i) => {
+    const q = 'q 595 0 0 842 0 0 cm /P Do Q';
+    obj(3 + i * 3, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${4 + i * 3} 0 R /Resources << /XObject << /P ${5 + i * 3} 0 R >> >> >>`));
+    obj(4 + i * 3, () => put(`<< /Length ${q.length} >>\nstream\n${q}\nendstream`));
+    obj(5 + i * 3, () => { put(`<< /Type /XObject /Subtype /Image /Width ${p.W} /Height ${p.H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>\nstream\n`); put(p.data); put('\nendstream'); });
+  });
+  const x = size, n = 3 + N * 3; put(`xref\n0 ${n}\n0000000000 65535 f \n` + Array.from({ length: n - 1 }, (_, i) => String(at[i + 1]).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function cardsShow() {
+  const per = KINDS[save.kind].per; $('count').textContent = save.cards; $('fewer').disabled = save.cards <= 1; $('more').disabled = save.cards >= 60;
+  $('cardsNote').textContent = `Cards for the ${KINDS[save.kind].name} game, numbered 1 to ${save.cards}. ${per} on each A4 page, so ${Math.ceil(save.cards / per)} ${save.cards <= per ? 'page' : 'pages'}. Card 1 is always the same card, so you can use them again.`;
+  pdf = null; $('make').textContent = 'Make cards'; $('make').disabled = false;
+}
+$('cards').addEventListener('click', () => { cardsShow(); open('dCards'); }); $('cardsNo').addEventListener('click', () => shut('dCards'));
+['fewer', 'more'].forEach(b => $(b).addEventListener('click', () => { const per = KINDS[save.kind].per, c = save.cards; save.cards = b === 'more' ? Math.min(60, c < per ? c + 1 : (Math.floor(c / per) + 1) * per) : Math.max(1, c <= per ? c - 1 : (Math.ceil(c / per) - 1) * per); store(); cardsShow(); }));
+$('make').addEventListener('click', async () => {
+  if (!pdf) { $('make').disabled = true; $('make').textContent = 'Making cards...'; await new Promise(r => setTimeout(r, 30)); const per = KINDS[save.kind].per, pages = []; for (let a = 1; a <= save.cards; a += per) pages.push(await pageOf(a, Math.min(save.cards, a + per - 1))); pdf = pdfOf(pages); $('make').disabled = false; $('make').textContent = 'Print or save'; return; }
+  const name = `Bingo-cards-${save.kind}.pdf`, f = new File([pdf], name, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [f] }) && navigator.maxTouchPoints > 0) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+});
+['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+toggles(); show();
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let touched = false;
+  document.addEventListener('pointerdown', () => { touched = true; }, true);
+  /* A new version arrived: show it straight away, unless someone is already using the game. */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched && !busy && !save.called.length) location.reload(); });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {}));
+}
+</script>
+</body>
+</html>
