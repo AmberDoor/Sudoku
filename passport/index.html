@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://amberdoor.github.io/Sudoku/passport/icon.png" />
 <meta property="og:image:width" content="512" />
 <meta property="og:image:height" content="512" />
-<meta name="theme-color" content="#efece5" />
+<meta name="theme-color" content="#ab3641" />
 <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -59,6 +59,25 @@ ol { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.5; }
 .out h2 { margin: 0; font-size: 20px; } .out img { max-width: 100%; height: min(38dvh, 380px); object-fit: contain; }
 .out .frame { background: #d9d4c9; padding: 10px; border-radius: 8px; max-width: 100%; display: flex; }
 .limit { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 16px; }
+/* ---------- photo booth look ---------- */
+:root { --curtain: repeating-linear-gradient(90deg, #a5323d 0, #c04450 16px, #cf5560 26px, #bb3f4b 36px, #94293400 58px, #942934 58px, #a5323d 64px), #ab3641; }
+html, body { background: var(--curtain); }
+header { background: #fffaf0; border: 3px solid #d9a441; border-radius: 14px; padding: 8px 12px; box-shadow: 0 0 26px #ffe9b8c0, 0 3px 10px #00000040; min-height: 64px; width: 100%; }
+header h1 { text-align: center; letter-spacing: .09em; text-transform: uppercase; font-weight: 800; color: #8f2733; }
+header button { background: #f3e9d8; }
+header::before, header::after { content: ''; flex: none; width: 14px; height: 14px; border-radius: 50%; background: #ffd873; box-shadow: 0 0 10px #ffcf55; }
+#v1 { width: min(920px, 100%); align-self: center; background: #fbf5e9; border-radius: 16px; padding: 16px 20px; box-shadow: 0 4px 18px #00000045; }
+#types button { background: #fff; }
+.main, #own button { background: #8f2733; }
+input[type=range] { accent-color: #8f2733; }
+#stage { background: var(--curtain); box-shadow: inset 0 0 0 4px #7a1f2a, 0 4px 18px #00000045; }
+#empty { background: none; }
+#sit { background: #fbf5e9; border-radius: 16px; padding: 24px; display: grid; justify-items: center; gap: 16px; box-shadow: 0 4px 18px #00000050; }
+.side { background: #fbf5e9; border-radius: 16px; padding: 16px; box-shadow: 0 4px 18px #00000045; }
+.out { background: #fbf5e9; border: 0; box-shadow: 0 4px 18px #00000045; }
+.out .frame { background: linear-gradient(#2b1b1e, #4a3034); padding: 16px 20px; border-radius: 10px; box-shadow: inset 0 6px 12px #000000a0, 0 0 0 3px #d9a441; }
+.out .frame img { box-shadow: 0 4px 10px #000000a0; }
+@media (max-width: 700px) { header::before, header::after { display: none; } header h1 { letter-spacing: .03em; } }
 @media (orientation: portrait) { #v2 { flex-direction: column; gap: 12px; } .side { width: auto; max-height: 46%; } }
 @media (max-width: 700px) { #v3 { flex-direction: column; } .out { flex: none; } header h1 { font-size: 19px; } #types { grid-template-columns: 1fr; } }
 </style>
@@ -73,7 +92,7 @@ ol { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.5; }
     <div id="own"><b>Another size</b><input id="ow" type="number" inputmode="decimal" min="10" aria-label="Width"> wide &times; <input id="oh" type="number" inputmode="decimal" min="10" aria-label="Height"> high <select id="ou" aria-label="Unit"><option value="mm">mm</option><option value="px">pixels</option></select><button id="ogo">Use this size</button><p id="oerr" style="color:#a4523c"></p></div>
   </section>
   <section id="v2" class="view">
-    <div id="stage"><canvas id="cv"></canvas><div id="empty"><p id="tips" style="max-width:420px"></p><button id="choose" class="main">Take or choose a photo</button><p id="ferr" style="color:#a4523c"></p></div></div>
+    <div id="stage"><canvas id="cv"></canvas><div id="empty"><div id="sit"><p id="tips" style="max-width:420px"></p><button id="choose" class="main">Take or choose a photo</button><p id="ferr" style="color:#a4523c"></p></div></div></div>
     <div class="side">
       <ol id="steps"><li>Drag the photo to move it. Pinch to zoom.</li><li>Put the <b>top of the head</b> (not the hair) on the top line.</li><li>Put the <b>chin</b> inside the green band.</li></ol>
       <div><label for="zoom">Zoom</label><input id="zoom" type="range" min="0" max="1000"></div>
@@ -215,8 +234,8 @@ function paint() {
   cx.clearRect(0, 0, W, H); if (!img) return;
   cx.save(); cx.translate(W / 2, H / 2); drawPhoto(cx, k);
   const fw = type.w * k, fh = type.h * k, L = -fw / 2, T = -fh / 2;
-  cx.beginPath(); cx.rect(-W, -H, 2 * W, 2 * H); cx.rect(L, T, fw, fh); cx.fillStyle = '#e4e0d6d9'; cx.fill('evenodd');
-  cx.lineWidth = 2; cx.strokeStyle = '#22303c'; cx.strokeRect(L, T, fw, fh);
+  cx.beginPath(); cx.rect(-W, -H, 2 * W, 2 * H); cx.rect(L, T, fw, fh); cx.fillStyle = '#a5323dc8'; cx.fill('evenodd');
+  cx.lineWidth = 12; cx.strokeStyle = '#fffdf8'; cx.strokeRect(L - 6, T - 6, fw + 12, fh + 12); cx.lineWidth = 1.5; cx.strokeStyle = '#22303c'; cx.strokeRect(L, T, fw, fh);
   if (type.doc) { cx.restore(); return; }
   const [a, b] = type.head || type.suggest, top = T + type.top * k;
   cx.fillStyle = '#2f9e6b55'; cx.fillRect(L, top + a * k, fw, (b - a) * k);
