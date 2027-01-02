@@ -15,15 +15,15 @@
 <meta property="og:image" content="https://amberdoor.github.io/Sudoku/luckydraw/icon.png" />
 <meta property="og:image:width" content="512" />
 <meta property="og:image:height" content="512" />
-<meta name="theme-color" content="#cdeefd" />
+<meta name="theme-color" content="#efece5" />
 <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
 <link rel="manifest" href="manifest.webmanifest" />
 <style>
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #cdeefd; color: #24324a; font-family: ui-rounded, "SF Pro Rounded", -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
-button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 0; border-radius: 16px; min-height: 48px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #1c62c4; outline-offset: 2px; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #efece5; color: #22303c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
+button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; min-height: 48px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #23425f; outline-offset: 2px; }
 #top { display: flex; justify-content: flex-end; gap: 10px; }
 #app { height: 100dvh; padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
 #app { display: grid; gap: 14px; grid-template-rows: auto 1fr auto auto; grid-template-areas: "top" "bowl" "go" "won"; }
@@ -31,36 +31,36 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 #edit { margin-right: auto; }
 #bowl { grid-area: bowl; position: relative; min-height: 0; }
 #bowl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#draw { grid-area: go; justify-self: center; background: #d6246e; color: #fff; font-size: clamp(26px, 5vmin, 40px); min-height: 84px; padding: 0 clamp(40px, 9vw, 90px); border-radius: 28px; box-shadow: 0 7px 0 #9c124b; }
-#draw:active { transform: translateY(4px); box-shadow: 0 3px 0 #9c124b; }
+#draw { grid-area: go; justify-self: center; background: #23425f; border: 0; color: #fff; font-size: clamp(26px, 5vmin, 40px); min-height: 84px; padding: 0 clamp(40px, 9vw, 90px); border-radius: 16px; box-shadow: 0 4px 0 #162c41; }
+#draw:active { transform: translateY(4px); box-shadow: none; }
 #draw:disabled { opacity: .5; }
 @media (max-width: 480px) { #top { gap: 6px; } #top button { padding: 0 10px; font-size: 15px; white-space: nowrap; } }
-#won { grid-area: won; background: #fff; border-radius: 20px; padding: 14px 18px; height: 148px; display: flex; flex-direction: column; min-height: 0; }
+#won { grid-area: won; background: #fff; border: 1px solid #d5d0c5; border-radius: 16px; padding: 14px 18px; height: 148px; display: flex; flex-direction: column; min-height: 0; }
 #won header { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 18px; min-height: 44px; }
-#won header button { min-height: 44px; background: #e9f6fd; font-size: 16px; }
+#won header button { min-height: 44px; background: #efece5; font-size: 16px; }
 #list { margin: 4px 0 0; padding: 0; list-style: none; overflow: auto; touch-action: pan-y; flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px 18px; font-size: 19px; }
-#list li { overflow-wrap: anywhere; } #list b { color: #a81655; margin-right: 6px; font-variant-numeric: tabular-nums; }
+#list li { overflow-wrap: anywhere; } #list b { color: #8a5a12; margin-right: 6px; font-variant-numeric: tabular-nums; }
 @media (orientation: landscape) {
   #app { grid-template-columns: 1fr minmax(260px, 30vw); grid-template-rows: auto 1fr auto; grid-template-areas: "top top" "bowl won" "bowl go"; }
   #won { height: auto; } #list { flex-direction: column; flex-wrap: nowrap; } #draw { width: 100%; padding: 0; }
 }
-.veil { position: fixed; inset: 0; display: none; place-items: center; padding: 16px; background: #24324a99; }
+.veil { position: fixed; inset: 0; display: none; place-items: center; padding: 16px; background: #22303c99; }
 .veil.on { display: grid; }
 .card { background: #fff; border-radius: 24px; padding: 22px; width: min(560px, 100%); max-height: 94dvh; overflow: auto; }
 .card h1 { margin: 0 0 14px; font-size: 24px; }
 .card p { margin: 8px 0 0; color: #4c5a6e; font-size: 16px; line-height: 1.4; }
 .seg { display: flex; gap: 8px; margin-bottom: 14px; }
 .seg button { flex: 1; border: 2px solid #c5d3e0; }
-.seg button.sel, #done, #ok { background: #1c62c4; border-color: #1c62c4; color: #fff; }
+.seg button.sel, #done, #ok { background: #23425f; border-color: #23425f; color: #fff; }
 textarea, input { width: 100%; font: inherit; font-size: 19px; color: inherit; background: #fff; border: 2px solid #c5d3e0; border-radius: 14px; padding: 10px 14px; user-select: text; -webkit-user-select: text; }
 textarea { height: min(230px, 30dvh); resize: none; line-height: 1.5; touch-action: pan-y; }
 label { display: block; font-weight: 700; font-size: 17px; margin: 16px 0 8px; }
 #done { width: 100%; margin-top: 18px; }
-#win { background: #ffe08a; padding: 0; }
+#win { background: #efece5; padding: 0; }
 #win canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #prize { display: grid; justify-items: center; gap: 5vmin; }
-#ball { width: min(66vmin, 560px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; text-align: center; padding: 7%; font-weight: 800; line-height: 1.1; color: #24324a; overflow-wrap: anywhere; box-shadow: 0 14px 0 #00000018; animation: pop .55s cubic-bezier(.2,1.5,.4,1); }
-#ok { font-size: 26px; min-height: 72px; padding: 0 64px; border-radius: 24px; }
+#ball { width: min(66vmin, 560px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; text-align: center; padding: 7%; font-weight: 800; line-height: 1.1; color: #fff; overflow-wrap: anywhere; box-shadow: 0 10px 30px #00000038; animation: pop .55s cubic-bezier(.2,1.5,.4,1); }
+#ok { font-size: 26px; min-height: 72px; padding: 0 64px; border-radius: 16px; border: 0; }
 @keyframes pop { from { transform: scale(.1); } }
 @media (prefers-reduced-motion: reduce) { #ball { animation: none; } }
 </style>
@@ -137,7 +137,7 @@ function say(text) {
 function toggles() { $('sound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off'); $('voice').textContent = 'Voice: ' + (save.voice ? 'On' : 'Off'); }
 ['sound', 'voice'].forEach(k => $(k).addEventListener('click', () => { save[k] = !save[k]; store(); toggles(); }));
 
-const COLS = ['#ff9db0', '#ffd166', '#8fd694', '#8cc8f5', '#c9b1f5', '#ffb27d', '#8fe0d6'];
+const COLS = ['#2f4b66', '#a4523c', '#8a6a1f', '#4f7358', '#4a7590', '#75506f', '#5d6470'];
 const entries = () => save.mode === 'names' ? save.names.split('\n').map(s => s.trim().slice(0, 40)).filter(Boolean) : Array.from({ length: save.max }, (_, i) => String(i + 1));
 let all = entries(), busy = false, sure = false;
 save.drawn = save.drawn.filter(i => i < all.length);
@@ -177,14 +177,14 @@ function step() {
 }
 function paint() {
   cx.clearRect(0, 0, W, H); cx.save(); cx.translate(W / 2, H / 2);
-  cx.beginPath(); cx.arc(0, 0, Rb, 0, 7); cx.fillStyle = '#ffffffb0'; cx.fill();
+  cx.beginPath(); cx.arc(0, 0, Rb, 0, 7); cx.fillStyle = '#fbfaf7'; cx.fill();
   cx.textAlign = 'center'; cx.textBaseline = 'middle';
   for (const b of balls) {
     cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.fillStyle = COLS[b.id % COLS.length]; cx.fill();
-    cx.beginPath(); cx.arc(b.x - b.r * .35, b.y - b.r * .42, b.r * .2, 0, 7); cx.fillStyle = '#ffffffa0'; cx.fill();
-    const t = short(all[b.id]); cx.fillStyle = '#24324a'; cx.font = `800 ${b.r * Math.min(.92, 2.5 / Math.max(1, [...t].length))}px ui-rounded, -apple-system, Segoe UI, sans-serif`; cx.fillText(t, 0 + b.x, b.y + b.r * .05);
+    cx.beginPath(); cx.arc(b.x - b.r * .35, b.y - b.r * .42, b.r * .2, 0, 7); cx.fillStyle = '#ffffff38'; cx.fill();
+    const t = short(all[b.id]); cx.fillStyle = '#fff'; cx.font = `800 ${b.r * Math.min(.92, 2.5 / Math.max(1, [...t].length))}px -apple-system, Segoe UI, sans-serif`; cx.fillText(t, 0 + b.x, b.y + b.r * .05);
   }
-  cx.beginPath(); cx.arc(0, 0, Rb, 0, 7); cx.lineWidth = 8; cx.strokeStyle = '#5bb4e0'; cx.stroke();
+  cx.beginPath(); cx.arc(0, 0, Rb, 0, 7); cx.lineWidth = 8; cx.strokeStyle = '#8d9aa5'; cx.stroke();
   cx.beginPath(); cx.arc(0, 0, Rb * .9, 3.5, 4.3); cx.lineWidth = Rb * .035; cx.lineCap = 'round'; cx.strokeStyle = '#ffffffd0'; cx.stroke();
   cx.restore();
 }
@@ -225,7 +225,7 @@ function draw() {
 function confetti() {
   if (calm) return;
   const c = $('bits'), x = c.getContext('2d'), w = c.width = innerWidth, h = c.height = innerHeight, t0 = performance.now();
-  const bits = Array.from({ length: 110 }, () => ({ x: Math.random() * w, y: -Math.random() * h * .8, v: h * (.25 + Math.random() * .25), s: 9 + Math.random() * 10, a: Math.random() * 6, c: ['#f4655f', '#3b82e0', '#8b5fd0', '#1f9d55', '#fff', '#d6246e'][pick(6)] }));
+  const bits = Array.from({ length: 110 }, () => ({ x: Math.random() * w, y: -Math.random() * h * .8, v: h * (.25 + Math.random() * .25), s: 9 + Math.random() * 10, a: Math.random() * 6, c: ['#c59a3a', '#23425f', '#a4523c', '#4f7358', '#e0c47c', '#8d9aa5'][pick(6)] }));
   (function f(now) {
     const t = (now - t0) / 1000; x.clearRect(0, 0, w, h);
     if (t > 5 || !$('win').classList.contains('on')) return;
