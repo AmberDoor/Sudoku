@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Passport Photo" />
+<title>Passport Photo</title>
+<meta name="description" content="Crop a photo to passport or visa size, for printing or online forms. Free. Your photo never leaves your device." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Passport Photo" />
+<meta property="og:description" content="Crop a photo to passport or visa size, for printing or online forms. Free. Your photo never leaves your device." />
+<meta property="og:url" content="https://amberdoor.github.io/Sudoku/passport/" />
+<meta property="og:image" content="https://amberdoor.github.io/Sudoku/passport/icon.png" />
+<meta property="og:image:width" content="512" />
+<meta property="og:image:height" content="512" />
+<meta name="theme-color" content="#efece5" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #efece5; color: #22303c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
+button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; min-height: 48px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #23425f; outline-offset: 2px; }
+#top { display: flex; justify-content: flex-end; gap: 10px; }
+#app { height: 100dvh; display: flex; flex-direction: column; padding: calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); }
+header { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-bottom: 12px; }
+header h1 { font-size: 24px; margin: 0; flex: 1; }
+.view { display: none; flex: 1; min-height: 0; } .view.on { display: flex; }
+.main { background: #23425f; color: #fff; border: 0; min-height: 60px; font-size: 20px; width: 100%; }
+button:disabled { opacity: .45; }
+p { margin: 0; line-height: 1.45; font-size: 16px; color: #4a5763; }
+#v1 { overflow: auto; touch-action: pan-y; flex-direction: column; align-items: center; }
+#types { width: min(860px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 16px 0; }
+#types button { text-align: left; padding: 16px 18px; font-size: 18px; }
+#types small { display: block; font-weight: 400; font-size: 15px; color: #4a5763; margin-top: 3px; }
+#own { width: min(860px, 100%); background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 17px; }
+#own b { width: 100%; } #own button { background: #23425f; color: #fff; border: 0; }
+input[type=number], select { font: inherit; font-size: 17px; color: inherit; min-height: 48px; width: 96px; padding: 6px 10px; border: 1px solid #a9a499; border-radius: 10px; background: #fff; user-select: text; -webkit-user-select: text; }
+select { width: auto; }
+#v2, #v3 { gap: 22px; }
+#stage { flex: 1; min-width: 0; min-height: 0; position: relative; background: #d9d4c9; border-radius: 16px; overflow: hidden; touch-action: none; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; padding: 20px; background: #e4e0d6; }
+#empty .main { width: auto; padding: 0 34px; }
+.side { width: 330px; flex: none; overflow: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; }
+.side label { font-weight: 700; font-size: 16px; display: block; }
+input[type=range] { width: 100%; height: 40px; accent-color: #23425f; margin: 0; }
+.row { display: flex; gap: 10px; } .row button { flex: 1; padding: 0 8px; }
+.note { background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; padding: 14px 16px; }
+.note.warn { border: 2px solid #a4523c; } .note b { color: #22303c; } .note small { display: block; margin-top: 8px; font-size: 13.5px; }
+ol { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.5; }
+#v3 { overflow: auto; touch-action: pan-y; }
+.out { flex: 1; min-width: 0; background: #fff; border: 1px solid #d5d0c5; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; height: fit-content; }
+.out h2 { margin: 0; font-size: 20px; } .out img { max-width: 100%; height: min(38dvh, 380px); object-fit: contain; }
+.out .frame { background: #d9d4c9; padding: 10px; border-radius: 8px; max-width: 100%; display: flex; }
+.limit { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 16px; }
+@media (orientation: portrait) { #v2 { flex-direction: column; gap: 12px; } .side { width: auto; max-height: 46%; } }
+@media (max-width: 700px) { #v3 { flex-direction: column; } .out { flex: none; } header h1 { font-size: 19px; } #types { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><button id="back" style="display:none">Back</button><h1 id="title"></h1><button id="other">Other photo</button></header>
+  <section id="v1" class="view">
+    <p>Your photo stays on this device. Nothing is uploaded.</p>
+    <div id="types"></div>
+    <div id="own"><b>Another size</b><input id="ow" type="number" inputmode="decimal" min="10" aria-label="Width"> wide &times; <input id="oh" type="number" inputmode="decimal" min="10" aria-label="Height"> high <select id="ou" aria-label="Unit"><option value="mm">mm</option><option value="px">pixels</option></select><button id="ogo">Use this size</button><p id="oerr" style="color:#a4523c"></p></div>
+  </section>
+  <section id="v2" class="view">
+    <div id="stage"><canvas id="cv"></canvas><div id="empty"><p id="tips" style="max-width:420px"></p><button id="choose" class="main">Take or choose a photo</button><p id="ferr" style="color:#a4523c"></p></div></div>
+    <div class="side">
+      <ol><li>Drag the photo to move it. Pinch to zoom.</li><li>Put the <b>top of the head</b> (not the hair) on the top line.</li><li>Put the <b>chin</b> inside the green band.</li></ol>
+      <div><label for="zoom">Zoom</label><input id="zoom" type="range" min="0" max="1000"></div>
+      <div><label for="tilt">Straighten</label><input id="tilt" type="range" min="-15" max="15" step="0.1" value="0"></div>
+      <div class="row"><button id="turn">Turn</button><button id="reset">Reset</button></div>
+      <div id="note" class="note"></div>
+      <button id="next" class="main">Next</button>
+    </div>
+  </section>
+  <section id="v3" class="view">
+    <div class="out"><h2>For printing</h2><div class="frame"><img id="sheetImg" alt="Sheet with several copies of the photo"></div><p id="sheetText"></p><button id="saveSheet" class="main">Save print sheet</button></div>
+    <div class="out"><h2>For online forms</h2><div class="frame"><img id="oneImg" alt="The finished photo"></div><p id="oneText"></p><div class="limit"><label for="kb">Keep the file under</label><input id="kb" type="number" inputmode="numeric" min="10" placeholder="any"> KB</div><button id="saveOne" class="main">Save single photo</button></div>
+  </section>
+  <input id="file" type="file" accept="image/*" style="display:none">
+</div>
+<script>
+const $ = id => document.getElementById(id);
+/* w, h in mm. head = official chin-to-crown range in mm; suggest = a sensible guide where no official range was found.
+   top = where the crown line sits. px, kb = online form rules. Checked 2 January 2027. */
+const TYPES = [
+  { id: 'hk', name: 'Hong Kong passport', sub: 'Printed, 40 x 50 mm', w: 40, h: 50, head: [32, 36], top: 6, note: 'Plain white background, full face, clear space above the head.', from: 'immd.gov.hk' },
+  { id: 'hko', name: 'Hong Kong passport, online', sub: 'JPEG, 1200 x 1600 pixels, up to 5 MB', w: 40, h: 53.333, suggest: [33, 38], top: 6.5, px: [1200, 1600], kb: 5000, note: 'For the online form or mobile app. Plain white background.', from: 'immd.gov.hk' },
+  { id: 'thx', name: 'Thailand, immigration forms', sub: 'Visa extension or re-entry permit, 40 x 60 mm', w: 40, h: 60, suggest: [34, 40], top: 8, note: 'For TM.7 and TM.8. Photo taken in the last 6 months.', from: 'boi.go.th' },
+  { id: 'thv', name: 'Thailand visa, paper form', sub: '35 x 45 mm', w: 35, h: 45, suggest: [31, 35], top: 5, note: 'Photo taken in the last 6 months. The online e-visa form may ask for something different, so check its upload page.', from: 'mfa.go.th' },
+  { id: 'uk', name: 'UK passport', sub: 'Paper form, 35 x 45 mm. Online: read the note', w: 35, h: 45, head: [29, 34], top: 6, warn: '<b>Applying online? Do not use a cropped photo.</b> Upload the original, showing head, shoulders and upper body. They crop it for you. It must be at least 600 x 750 pixels.<br><br><b>Paper form:</b> photos must be professionally printed and not cut down from a larger picture, so a photo booth or shop is safer.', from: 'gov.uk' },
+  { id: 'us', name: 'US visa or passport', sub: 'Printed 2 x 2 inches, online 600 x 600 pixels', w: 51, h: 51, head: [25, 35], top: 7, px: [600, 600], kb: 240, warn: '<b>US passport:</b> they ask for the original photo with no changes by phone apps, so a photo shop is safer. The online size here is for <b>visa</b> forms: square JPEG, up to 240 KB.', from: 'travel.state.gov' },
+  { id: 'sch', name: 'Schengen visa', sub: 'Europe, 35 x 45 mm', w: 35, h: 45, head: [32, 36], top: 4.5, note: 'Plain light background. Some countries add their own rules, so check with the embassy.', from: 'vfsglobal.com and mzv.gov.cz' }
+];
+let type = TYPES[0], img = null, view = 1, pos = { x: 0, y: 0, s: 1, r: 0, q: 0 }, out = {};
+
+/* ---------- choosing ---------- */
+$('types').innerHTML = TYPES.map((t, i) => `<button data-t="${i}">${t.name}<small>${t.sub}</small></button>`).join('');
+$('types').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { type = TYPES[b.dataset.t]; openEditor(); } });
+$('ogo').addEventListener('click', () => {
+  const w = +$('ow').value, h = +$('oh').value, px = $('ou').value === 'px', max = px ? 4000 : 150, min = px ? 50 : 10;
+  if (!(w >= min && h >= min && w <= max && h <= max)) { $('oerr').textContent = `Please type a width and height from ${min} to ${max}.`; return; }
+  $('oerr').textContent = '';
+  const W = px ? 40 : w, H = px ? 40 * h / w : h, size = Math.min(H * .72, W * .95);
+  type = { id: 'own', name: `${w} x ${h} ${px ? 'pixels' : 'mm'}`, w: W, h: H, suggest: [size * .93, size * 1.07], top: (H - size) * .4, px: px ? [Math.round(w), Math.round(h)] : null, own: true, online: px, note: 'The head lines are only a guide. Check what the form asks for.' };
+  openEditor();
+});
+function go(n) {
+  view = n; [1, 2, 3].forEach(k => $('v' + k).classList.toggle('on', k === n));
+  $('back').style.display = n === 1 ? 'none' : ''; $('other').style.display = n === 2 && img ? '' : 'none';
+  $('title').textContent = n === 1 ? 'Passport Photo' : type.name;
+  if (n === 2) { size(); paint(); }
+}
+$('back').addEventListener('click', () => go(view - 1));
+function openEditor() {
+  $('note').className = 'note' + (type.warn ? ' warn' : '');
+  $('note').innerHTML = `<p>${type.warn || type.note}</p><p><small>${type.head ? `Head: ${type.head[0]} to ${type.head[1]} mm, chin to crown.` : 'No official head size found, so the lines are a guide.'}${type.from ? ` Rules from ${type.from}, checked 2 Jan 2027. They can change, so check before you apply.` : ''}</small></p>`;
+  $('tips').innerHTML = (type.warn ? type.warn + '<br><br>' : '') + 'Stand in front of a plain, light wall, facing a window. Look straight ahead with the mouth closed. Ask someone to take it from about 1.5 metres away and leave space around the head.';
+  $('empty').style.display = img ? 'none' : ''; $('next').disabled = !img;
+  go(2); if (img) fit();
+}
+
+/* ---------- the photo ---------- */
+$('choose').addEventListener('click', () => $('file').click());
+$('other').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, 4000 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    img = c; $('ferr').textContent = ''; $('empty').style.display = 'none'; $('next').disabled = false; go(2); fit();
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); $('ferr').textContent = 'That file could not be opened. Please choose a photo.'; };
+  im.src = url;
+});
+
+/* ---------- positioning. pos.x, pos.y, pos.s are in mm: the photo centre from the frame centre, and mm per photo pixel ---------- */
+const cv = $('cv'), cx = cv.getContext('2d');
+let W = 0, H = 0, k = 1; /* k = screen pixels per mm */
+function size() {
+  const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
+  k = Math.max(.1, Math.min((W - 60) / type.w, (H - 50) / type.h));
+}
+const angle = () => (pos.r + pos.q * 90) * Math.PI / 180;
+/* The smallest zoom that still covers the whole frame, with the photo centred on it. */
+function least() {
+  const a = angle(), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  return Math.max((type.w * c + type.h * s) / img.width, (type.w * s + type.h * c) / img.height);
+}
+/* Never let an empty edge show inside the frame. */
+function keep() {
+  const lo = least(), a = angle(), c = Math.cos(a), s = Math.sin(a);
+  pos.s = Math.min(lo * 12, Math.max(lo, pos.s));
+  const fw = (type.w * Math.abs(c) + type.h * Math.abs(s)) / 2, fh = (type.w * Math.abs(s) + type.h * Math.abs(c)) / 2;
+  const mx = Math.max(0, img.width * pos.s / 2 - fw), my = Math.max(0, img.height * pos.s / 2 - fh);
+  const u = Math.max(-mx, Math.min(mx, pos.x * c + pos.y * s)), v = Math.max(-my, Math.min(my, -pos.x * s + pos.y * c));
+  pos.x = u * c - v * s; pos.y = u * s + v * c;
+  $('zoom').value = 1000 * Math.log(pos.s / lo) / Math.log(12);
+}
+function fit() { pos = { x: 0, y: 0, s: 0, r: 0, q: 0 }; $('tilt').value = 0; keep(); paint(); }
+function drawPhoto(x, scale) { /* x is centred on the frame; scale = pixels per mm */
+  x.save(); x.translate(pos.x * scale, pos.y * scale); x.rotate(angle()); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  const w = img.width * pos.s * scale, h = img.height * pos.s * scale; x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
+}
+function paint() {
+  cx.clearRect(0, 0, W, H); if (!img) return;
+  cx.save(); cx.translate(W / 2, H / 2); drawPhoto(cx, k);
+  const fw = type.w * k, fh = type.h * k, L = -fw / 2, T = -fh / 2;
+  cx.beginPath(); cx.rect(-W, -H, 2 * W, 2 * H); cx.rect(L, T, fw, fh); cx.fillStyle = '#e4e0d6d9'; cx.fill('evenodd');
+  cx.lineWidth = 2; cx.strokeStyle = '#22303c'; cx.strokeRect(L, T, fw, fh);
+  const [a, b] = type.head || type.suggest, top = T + type.top * k;
+  cx.fillStyle = '#2f9e6b55'; cx.fillRect(L, top + a * k, fw, (b - a) * k);
+  const line = (y, c) => { cx.lineWidth = 4; cx.strokeStyle = '#ffffffc0'; cx.beginPath(); cx.moveTo(L, y); cx.lineTo(L + fw, y); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = c; cx.stroke(); };
+  line(top, '#a4523c'); line(top + a * k, '#1d6b47'); line(top + b * k, '#1d6b47');
+  cx.setLineDash([5, 7]); cx.lineWidth = 1.5; cx.strokeStyle = '#22303c70'; cx.beginPath(); cx.moveTo(0, T); cx.lineTo(0, T + fh); cx.stroke();
+  const mid = (a + b) / 2; cx.beginPath(); cx.ellipse(0, top + mid * k / 2, mid * k * .37, mid * k / 2, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
+  const tag = (t, y, c) => { cx.font = '700 14px -apple-system, Segoe UI, sans-serif'; const w = cx.measureText(t).width + 14; cx.fillStyle = c; cx.fillRect(L + 4, y, w, 22); cx.fillStyle = '#fff'; cx.textBaseline = 'middle'; cx.fillText(t, L + 11, y + 11.5); };
+  tag('Top of head', top - 25 < T ? top + 3 : top - 25, '#a4523c'); tag('Chin', top + b * k + 4, '#1d6b47');
+  cx.restore();
+}
+function zoomTo(s, px = 0, py = 0) { /* px, py: the point, in mm from the frame centre, that should stay still */
+  const was = pos.s; pos.s = Math.min(least() * 12, Math.max(least(), s)); const f = pos.s / was; pos.x = px + (pos.x - px) * f; pos.y = py + (pos.y - py) * f; keep(); paint();
+}
+const fingers = new Map();
+const mm = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - W / 2) / k, (e.clientY - r.top - H / 2) / k]; };
+cv.addEventListener('pointerdown', e => { if (!img) return; cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, mm(e)); });
+cv.addEventListener('pointermove', e => {
+  if (!fingers.has(e.pointerId)) return;
+  const before = [...fingers.values()], old = fingers.get(e.pointerId), now = mm(e); fingers.set(e.pointerId, now);
+  if (fingers.size === 1) { pos.x += now[0] - old[0]; pos.y += now[1] - old[1]; keep(); paint(); return; }
+  const after = [...fingers.values()], gap = p => Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) || 1, mid = p => [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
+  const m0 = mid(before), m1 = mid(after); pos.x += m1[0] - m0[0]; pos.y += m1[1] - m0[1]; zoomTo(pos.s * gap(after) / gap(before), m1[0], m1[1]);
+});
+['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, e => fingers.delete(e.pointerId)));
+cv.addEventListener('wheel', e => { if (!img) return; e.preventDefault(); zoomTo(pos.s * Math.exp(-e.deltaY * .0015), ...mm(e)); }, { passive: false });
+$('zoom').addEventListener('input', e => { if (img) zoomTo(least() * Math.pow(12, e.target.value / 1000)); });
+$('tilt').addEventListener('input', e => { if (img) { pos.r = +e.target.value; keep(); paint(); } });
+$('turn').addEventListener('click', () => { if (img) { pos.q = (pos.q + 1) % 4; keep(); paint(); } });
+$('reset').addEventListener('click', () => { if (img) fit(); });
+addEventListener('resize', () => { if (view === 2) { size(); paint(); } });
+
+/* ---------- making the files ---------- */
+const DPI = 600, MM = DPI / 25.4;
+function crop(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.translate(w / 2, h / 2); x.scale(1, (h / type.h) / (w / type.w)); drawPhoto(x, w / type.w); return c;
+}
+const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+/* Write the print resolution into the file, so "actual size" printing comes out right. */
+async function withDpi(blob, dpi) {
+  const b = new Uint8Array(await blob.arrayBuffer());
+  if (b[2] === 0xff && b[3] === 0xe0 && b[6] === 0x4a) { b[13] = 1; b[14] = b[16] = dpi >> 8; b[15] = b[17] = dpi & 255; return new Blob([b], { type: 'image/jpeg' }); }
+  return new Blob([b.slice(0, 2), new Uint8Array([0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 1, dpi >> 8, dpi & 255, dpi >> 8, dpi & 255, 0, 0]), b.slice(2)], { type: 'image/jpeg' });
+}
+/* As many copies as fit on a 6 x 4 inch photo, clear of the edges that photo printers trim. */
+function plan(w, h) {
+  const gap = 2, edge = 4; let best = { n: 0 };
+  for (const [sw, sh] of [[152.4, 101.6], [101.6, 152.4]]) {
+    const c = Math.floor((sw - 2 * edge + gap) / (w + gap)), r = Math.floor((sh - 2 * edge + gap) / (h + gap));
+    if (c * r > best.n) best = { n: c * r, c, r, sw, sh, gap };
+  }
+  return best;
+}
+async function makeSheet() {
+  const p = plan(type.w, type.h); if (!p.n) return null;
+  const c = document.createElement('canvas'); c.width = Math.round(p.sw * MM); c.height = Math.round(p.sh * MM);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  const one = crop(Math.round(type.w * MM), Math.round(type.h * MM)), tw = p.c * type.w + (p.c - 1) * p.gap, th = p.r * type.h + (p.r - 1) * p.gap, x0 = (p.sw - tw) / 2, y0 = (p.sh - th) / 2;
+  x.strokeStyle = '#999'; x.lineWidth = .15 * MM;
+  for (let r = 0; r < p.r; r++) for (let q = 0; q < p.c; q++) {
+    const X = (x0 + q * (type.w + p.gap)) * MM, Y = (y0 + r * (type.h + p.gap)) * MM; x.drawImage(one, X, Y); x.strokeRect(X, Y, one.width, one.height);
+  }
+  return { p, blob: await withDpi(await jpeg(c, .95), DPI) };
+}
+async function makeOne(limit) {
+  const [w, h] = type.px || [Math.round(type.w * MM), Math.round(type.h * MM)], c = crop(w, h); let q = .95, b = await withDpi(await jpeg(c, q), DPI);
+  while (limit && b.size > limit * 1000 && q > .1) { q -= .05; b = await withDpi(await jpeg(c, q), DPI); }
+  return { w, h, blob: b, over: !!limit && b.size > limit * 1000, rough: q < .5 };
+}
+const say = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1000) + ' KB';
+let job = 0;
+async function showOne() {
+  const my = ++job; $('saveOne').disabled = true; const o = await makeOne(+$('kb').value || 0); if (my !== job) return;
+  out.one = o.blob; $('oneImg').src = URL.createObjectURL(o.blob); $('saveOne').disabled = o.over;
+  const sharp = type.w / pos.s < o.w * .6;
+  $('oneText').textContent = `${o.w} x ${o.h} pixels, ${say(o.blob.size)}, JPEG.` + (o.over ? ' It cannot be made that small. Try a higher limit.' : o.rough ? ' It may look rough at this file size.' : '') + (sharp ? ' The original photo is small, so this may look blurry.' : '');
+}
+$('next').addEventListener('click', async () => {
+  if (!img) return;
+  $('next').disabled = true; $('next').textContent = 'Making photos...'; await new Promise(r => setTimeout(r, 30));
+  try {
+    $('kb').value = type.kb || '';
+    const sheet = type.online ? null : await makeSheet(); out.sheet = sheet && sheet.blob; $('saveSheet').parentNode.style.display = type.online || type.id === 'hko' ? 'none' : '';
+    $('saveSheet').disabled = !sheet; $('sheetImg').src = sheet ? URL.createObjectURL(sheet.blob) : '';
+    $('sheetText').innerHTML = sheet ? `${sheet.p.n} ${sheet.p.n === 1 ? 'copy' : 'copies'} on a <b>6 x 4 inch</b> photo (10 x 15 cm). Ask for <b>actual size, no enlarging</b>, then measure one: it should be ${Math.round(type.w * 10) / 10} x ${Math.round(type.h * 10) / 10} mm.` : 'This size is too big for a 6 x 4 inch photo. Save the single photo instead.';
+    await showOne(); go(3);
+  } finally { $('next').disabled = false; $('next').textContent = 'Next'; }
+});
+$('kb').addEventListener('change', showOne);
+async function save(blob, name) {
+  const f = new File([blob], name, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [f] }) && navigator.maxTouchPoints > 0) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+}
+const file = s => `${type.name.replace(/[^a-z0-9]+/gi, '-').replace(/-+$/, '')}-${s}.jpg`;
+$('saveSheet').addEventListener('click', () => save(out.sheet, file('print-sheet')));
+$('saveOne').addEventListener('click', () => save(out.one, file('photo')));
+['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+go(1);
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let touched = false;
+  document.addEventListener('pointerdown', () => { touched = true; }, true);
+  /* A new version arrived: show it straight away, unless someone is already using the game. */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !touched && !img) location.reload(); });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {}));
+}
+</script>
+</body>
+</html>
