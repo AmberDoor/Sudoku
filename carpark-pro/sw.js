@@ -1,7 +1,7 @@
 // Bump CACHE_NAME whenever a file in ASSETS changes so iPads pick up the new version.
 // The prefix must not start with 'carpark-' or 'sudoku-': those apps share this site and clear their own caches.
 const PREFIX = 'parkpro-';
-const CACHE_NAME = PREFIX + 'v2';
+const CACHE_NAME = PREFIX + 'v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.png', './icon-180.png'];
 
 self.addEventListener('install', event => {

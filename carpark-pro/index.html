@@ -38,8 +38,10 @@ button:focus-visible { outline: 3px solid var(--star); outline-offset: 2px; }
 #count div { font-size: 13px; color: var(--muted); }
 #count b { display: block; font-size: 24px; line-height: 1.1; color: var(--text); }
 #board { grid-area: board; width: 100%; aspect-ratio: 680 / 640; display: block; overflow: hidden; border-radius: 14px; touch-action: none; }
-#side { grid-area: side; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#side { grid-area: side; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 #side .wide { display: none; }
+#openMenu { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#openMenu svg { width: 22px; height: 22px; flex: none; }
 @media (orientation: landscape) {
   #app { --b: min(100vw - 300px, (100dvh - 32px) * 1.0625, 1000px); grid-template-columns: var(--b) 230px; grid-template-rows: auto 1fr; grid-template-areas: "board top" "board side"; column-gap: 22px; }
   #top { flex-direction: column; align-items: stretch; gap: 20px; }
@@ -49,7 +51,7 @@ button:focus-visible { outline: 3px solid var(--star); outline-offset: 2px; }
   #side .wide { display: block; }
 }
 @media (orientation: landscape) and (max-height: 500px) { #side .wide { display: none; } #top { gap: 8px; } button { min-height: 44px; } }
-@media (max-width: 480px) and (orientation: portrait) { #pick small { display: none; } #count { gap: 14px; } #top button { padding: 0 12px; } }
+@media (max-width: 480px) and (orientation: portrait) { #pick small { display: none; } #count { gap: 14px; } #top button { padding: 0 12px; } #side { gap: 6px; } #side button { padding: 0 4px; font-size: 15px; } }
 .veh { cursor: grab; }
 .dlg { position: fixed; inset: 0; background: #1f293366; display: none; place-items: center; padding: 16px; }
 .dlg.on { display: grid; }
@@ -109,6 +111,7 @@ button:focus-visible { outline: 3px solid var(--star); outline-offset: 2px; }
   </div>
   <svg id="board" viewBox="-20 -20 680 640" aria-label="Car park"></svg>
   <div id="side">
+    <button id="openMenu" class="main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Menu</button>
     <button id="how" class="wide">How to play</button>
     <button id="undo">Undo</button><button id="reset">Start again</button><button id="hint">Hint</button>
   </div>
@@ -477,7 +480,7 @@ function menu() {
   $('grid').innerHTML = SETS[tab].map((_, i) => `<button data-n="${i}" class="${tab === save.set && i === idx() ? 'cur' : ''}" aria-label="${tab} ${i + 1}, ${starsOf(tab, i)} stars">${i + 1}<span>${'★'.repeat(starsOf(tab, i))}</span></button>`).join('');
   $('optTime').textContent = 'Timer: ' + (save.timer ? 'On' : 'Off'); $('optSound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off');
 }
-on('pick', () => { if (!busy) { tab = save.set; menu(); editing = null; sure = false; view('puz'); drawPeople(); $('menu').classList.add('on'); } });
+['pick', 'openMenu'].forEach(id => on(id, () => { if (!busy) { tab = save.set; menu(); editing = null; sure = false; view('puz'); drawPeople(); $('menu').classList.add('on'); } }));
 on('menuClose', () => $('menu').classList.remove('on'));
 on('optTime', () => { save.timer = !save.timer; store(); menu(); show(); });
 on('optSound', () => { save.sound = !save.sound; store(); menu(); });
