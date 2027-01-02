@@ -36,6 +36,8 @@ p { margin: 0; line-height: 1.45; font-size: 16px; color: #4a5763; }
 #types { width: min(860px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 16px 0; }
 #types button { text-align: left; padding: 16px 18px; font-size: 18px; }
 #types small { display: block; font-weight: 400; font-size: 15px; color: #4a5763; margin-top: 3px; }
+#find { width: min(860px, 100%); font: inherit; font-size: 18px; min-height: 52px; flex: none; margin-top: 14px; padding: 8px 16px; border: 1px solid #a9a499; border-radius: 12px; background: #fff; color: inherit; user-select: text; -webkit-user-select: text; -webkit-appearance: none; }
+#types i { font-style: normal; font-weight: 600; color: #8a5a12; }
 #own { width: min(860px, 100%); background: #fff; border: 1px solid #d5d0c5; border-radius: 12px; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 17px; }
 #own b { width: 100%; } #own button { background: #23425f; color: #fff; border: 0; }
 input[type=number], select { font: inherit; font-size: 17px; color: inherit; min-height: 48px; width: 96px; padding: 6px 10px; border: 1px solid #a9a499; border-radius: 10px; background: #fff; user-select: text; -webkit-user-select: text; }
@@ -66,13 +68,14 @@ ol { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.5; }
   <header><button id="back" style="display:none">Back</button><h1 id="title"></h1><button id="other">Other photo</button></header>
   <section id="v1" class="view">
     <p>Your photo stays on this device. Nothing is uploaded.</p>
-    <div id="types"></div>
+    <input id="find" type="search" placeholder="Search for a country" aria-label="Search for a country" autocomplete="off" autocorrect="off">
+    <div id="types"></div><p id="none" style="display:none;margin-bottom:14px">Not on the list. Look up the size on the official website, then type it under Another size.</p>
     <div id="own"><b>Another size</b><input id="ow" type="number" inputmode="decimal" min="10" aria-label="Width"> wide &times; <input id="oh" type="number" inputmode="decimal" min="10" aria-label="Height"> high <select id="ou" aria-label="Unit"><option value="mm">mm</option><option value="px">pixels</option></select><button id="ogo">Use this size</button><p id="oerr" style="color:#a4523c"></p></div>
   </section>
   <section id="v2" class="view">
     <div id="stage"><canvas id="cv"></canvas><div id="empty"><p id="tips" style="max-width:420px"></p><button id="choose" class="main">Take or choose a photo</button><p id="ferr" style="color:#a4523c"></p></div></div>
     <div class="side">
-      <ol><li>Drag the photo to move it. Pinch to zoom.</li><li>Put the <b>top of the head</b> (not the hair) on the top line.</li><li>Put the <b>chin</b> inside the green band.</li></ol>
+      <ol id="steps"><li>Drag the photo to move it. Pinch to zoom.</li><li>Put the <b>top of the head</b> (not the hair) on the top line.</li><li>Put the <b>chin</b> inside the green band.</li></ol>
       <div><label for="zoom">Zoom</label><input id="zoom" type="range" min="0" max="1000"></div>
       <div><label for="tilt">Straighten</label><input id="tilt" type="range" min="-15" max="15" step="0.1" value="0"></div>
       <div class="row"><button id="turn">Turn</button><button id="reset">Reset</button></div>
@@ -91,18 +94,53 @@ const $ = id => document.getElementById(id);
 /* w, h in mm. head = official chin-to-crown range in mm; suggest = a sensible guide where no official range was found.
    top = where the crown line sits. px, kb = online form rules. Checked 2 January 2027. */
 const TYPES = [
-  { id: 'hk', name: 'Hong Kong passport', sub: 'Printed, 40 x 50 mm', w: 40, h: 50, head: [32, 36], top: 6, note: 'Plain white background, full face, clear space above the head.', from: 'immd.gov.hk' },
-  { id: 'hko', name: 'Hong Kong passport, online', sub: 'JPEG, 1200 x 1600 pixels, up to 5 MB', w: 40, h: 53.333, suggest: [33, 38], top: 6.5, px: [1200, 1600], kb: 5000, note: 'For the online form or mobile app. Plain white background.', from: 'immd.gov.hk' },
-  { id: 'thx', name: 'Thailand, immigration forms', sub: 'Visa extension or re-entry permit, 40 x 60 mm', w: 40, h: 60, suggest: [34, 40], top: 8, note: 'For TM.7 and TM.8. Photo taken in the last 6 months.', from: 'boi.go.th' },
-  { id: 'thv', name: 'Thailand visa, paper form', sub: '35 x 45 mm', w: 35, h: 45, suggest: [31, 35], top: 5, note: 'Photo taken in the last 6 months. The online e-visa form may ask for something different, so check its upload page.', from: 'mfa.go.th' },
-  { id: 'uk', name: 'UK passport', sub: 'Paper form, 35 x 45 mm. Online: read the note', w: 35, h: 45, head: [29, 34], top: 6, warn: '<b>Applying online? Do not use a cropped photo.</b> Upload the original, showing head, shoulders and upper body. They crop it for you. It must be at least 600 x 750 pixels.<br><br><b>Paper form:</b> photos must be professionally printed and not cut down from a larger picture, so a photo booth or shop is safer.', from: 'gov.uk' },
-  { id: 'us', name: 'US visa or passport', sub: 'Printed 2 x 2 inches, online 600 x 600 pixels', w: 51, h: 51, head: [25, 35], top: 7, px: [600, 600], kb: 240, warn: '<b>US passport:</b> they ask for the original photo with no changes by phone apps, so a photo shop is safer. The online size here is for <b>visa</b> forms: square JPEG, up to 240 KB.', from: 'travel.state.gov' },
-  { id: 'sch', name: 'Schengen visa', sub: 'Europe, 35 x 45 mm', w: 35, h: 45, head: [32, 36], top: 4.5, note: 'Plain light background. Some countries add their own rules, so check with the embassy.', from: 'vfsglobal.com and mzv.gov.cz' }
+  {"id": "au", "name": "Australia passport", "sub": "Printed, 35 x 45 mm", "w": 35, "h": 45, "top": 5, "from": "passports.gov.au", "head": [32, 36], "warn": "They recommend a professional passport photo provider and do not recommend photo apps. Prints must be professional quality. Use this to check the size."},
+  {"id": "kh", "name": "Cambodia visa, paper form", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 5, "from": "mfaic.gov.kh", "suggest": [31, 35], "note": "Photo taken in the last 6 months. The online e-visa form may ask for something different."},
+  {"id": "cap", "name": "Canada passport", "sub": "Printed, 50 x 70 mm", "w": 50, "h": 70, "top": 14, "from": "canada.ca", "head": [31, 36], "warn": "They ask for unaltered photos from a commercial photographer or studio. Use this to check the size."},
+  {"id": "cav", "name": "Canada visa", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 5.5, "from": "canada.ca", "head": [31, 36], "note": "Show the full front of the head and the top of the shoulders."},
+  {"id": "cnd", "name": "China Arrival Card", "sub": "Online. Needs your passport details page, not a face photo", "w": 125, "h": 88, "top": 0, "from": "", "doc": 1, "px": [2000, 1408], "unsure": 1, "online": 1, "note": "The form asks for a clear photo of the passport page with your picture and details. It is free: use only the official site, s.nia.gov.cn. If you need a visa, choose China visa as well."},
+  {"id": "cn", "name": "China visa, printed", "sub": "33 x 48 mm", "w": 33, "h": 48, "top": 5, "from": "china-consulate.gov.cn", "head": [28, 33], "note": "Plain white background. Taken in the last 6 months. Head width 15 to 22 mm."},
+  {"id": "cno", "name": "China visa, online", "sub": "JPEG, 420 x 560 pixels, 40 to 120 KB", "w": 36, "h": 48, "top": 5, "from": "", "suggest": [28, 33], "px": [420, 560], "kb": 120, "min": 40, "unsure": 1, "note": "Plain white background."},
+  {"id": "hk", "name": "Hong Kong passport", "sub": "Printed, 40 x 50 mm", "w": 40, "h": 50, "top": 6, "from": "immd.gov.hk", "head": [32, 36], "note": "Plain white background, full face, clear space above the head."},
+  {"id": "hko", "name": "Hong Kong passport, online", "sub": "JPEG, 1200 x 1600 pixels, up to 5 MB", "w": 40, "h": 53.333, "top": 6.5, "from": "immd.gov.hk", "suggest": [33, 38], "px": [1200, 1600], "kb": 5000, "online": 1, "note": "For the online form or mobile app. Plain white background."},
+  {"id": "in", "name": "India visa", "sub": "2 x 2 inches, online 600 x 600 pixels, 10 to 300 KB", "w": 51, "h": 51, "top": 7, "from": "gov.in", "head": [25, 35], "px": [600, 600], "kb": 300, "min": 10, "note": "Plain white or light background. Height and width must be equal."},
+  {"id": "inp", "name": "India passport, applying abroad", "sub": "Online, 630 x 810 pixels", "w": 35, "h": 45, "top": 3.5, "from": "eoimanila.gov.in", "head": [36, 38.2], "px": [630, 810], "online": 1, "note": "The face fills 80 to 85% of the photo. Photos should not be altered by software. Your embassy may have its own rules."},
+  {"id": "id", "name": "Indonesia e-visa", "sub": "Online, at least 400 x 600 pixels, up to 2 MB", "w": 40, "h": 60, "top": 9, "from": "", "suggest": [30, 36], "px": [800, 1200], "kb": 2000, "unsure": 1, "online": 1, "note": "Plain white background. The head, with hair, fills 50 to 60% of the height."},
+  {"id": "ie", "name": "Ireland passport", "sub": "Paper form, 35 x 45 mm. Online: read the note", "w": 35, "h": 45, "top": 5, "from": "dfa.ie", "head": [31.5, 36], "warn": "<b>Applying online? Do not use a cropped photo.</b> Upload the original, showing head to mid body. It is cropped during the application. It must be a JPEG of at least 715 x 951 pixels and not digitally changed."},
+  {"id": "iev", "name": "Ireland visa", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 5, "from": "irishimmigration.ie", "head": [31.5, 36], "note": "Close up of the face and top of the shoulders. The face fills 70 to 80% of the photo."},
+  {"id": "jpv", "name": "Japan visa", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 5, "from": "emb-japan.go.jp", "suggest": [31, 35], "note": "White background, ears visible, no hat. Taken in the last 6 months."},
+  {"id": "jpp", "name": "Japan passport", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 4.5, "from": "emb-japan.go.jp", "suggest": [32, 36], "note": "Plain background. Taken in the last 6 months."},
+  {"id": "jpr", "name": "Japan residence forms", "sub": "30 x 40 mm", "w": 30, "h": 40, "top": 4.5, "from": "Immigration Services Agency", "suggest": [26, 30], "note": "Photo of the applicant only."},
+  {"id": "kr", "name": "Korea passport", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 4.5, "from": "guri.go.kr and mofa.go.kr", "head": [32, 36], "note": "Plain white background with no border. Do not edit the background."},
+  {"id": "krr", "name": "Korea residence card", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 6, "from": "moj.go.kr", "head": [25, 35], "note": "White background. Taken in the last 6 months."},
+  {"id": "la", "name": "Laos visa", "sub": "30 x 40 mm", "w": 30, "h": 40, "top": 4, "from": "", "suggest": [26, 30], "unsure": 1, "note": "Some forms ask for 4 x 6 cm instead, so check yours first."},
+  {"id": "my", "name": "Malaysia visa or passport", "sub": "35 x 50 mm", "w": 35, "h": 50, "top": 9, "from": "educationmalaysia.gov.my", "suggest": [28, 33], "note": "Plain white background. Confirmed for student passes, and widely reported for visas and passports."},
+  {"id": "nz", "name": "New Zealand passport, online", "sub": "JPEG, 250 KB to 5 MB", "w": 37.5, "h": 50, "top": 6.5, "from": "passports.govt.nz", "suggest": [30, 35], "px": [1800, 2400], "kb": 5000, "min": 250, "online": 1, "note": "Plain light background. Taken in the last 6 months."},
+  {"id": "nzv", "name": "New Zealand visa, online", "sub": "JPEG, 500 KB to 3 MB", "w": 37.5, "h": 50, "top": 6.5, "from": "immigration.govt.nz", "suggest": [30, 35], "px": [2250, 3000], "kb": 3000, "min": 500, "online": 1, "note": "For a paper form the photo is 35 x 45 mm: choose Standard 35 x 45 mm."},
+  {"id": "php", "name": "Philippines passport", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 5, "from": "dfa.gov.ph", "suggest": [31, 35], "note": "White background. Taken in the last 6 months."},
+  {"id": "phv", "name": "Philippines visa", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 5, "from": "dfa.gov.ph", "suggest": [31, 35], "note": "Embassies differ: some ask for 4 x 6 cm or 2 x 2 inches, so check yours first."},
+  {"id": "sch", "name": "Schengen visa (Europe)", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 4.5, "from": "vfsglobal.com and mzv.gov.cz", "head": [32, 36], "note": "Plain light background. Some countries add their own rules, so check with the embassy.", "find": "austria belgium bulgaria croatia czech denmark estonia finland france germany greece hungary iceland italy latvia liechtenstein lithuania luxembourg malta netherlands norway poland portugal romania slovakia slovenia spain sweden switzerland eu"},
+  {"id": "sg", "name": "Singapore", "sub": "Online 400 x 514 pixels, printed 35 x 45 mm", "w": 35, "h": 45, "top": 5.5, "from": "ica.gov.sg", "suggest": [27, 34], "px": [400, 514], "kb": 60, "note": "White background. Visa forms ask for a JPEG under 60 KB. Other services allow up to 8 MB, so you can raise the limit on the next page."},
+  {"id": "tw", "name": "Taiwan passport", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 4.5, "from": "boca.gov.tw", "head": [32, 36], "kb": 5000, "note": "Plain white background, head in the centre."},
+  {"id": "thx", "name": "Thailand, immigration forms", "sub": "Visa extension or re-entry permit, 40 x 60 mm", "w": 40, "h": 60, "top": 8, "from": "boi.go.th", "suggest": [34, 40], "note": "For TM.7 and TM.8. Photo taken in the last 6 months."},
+  {"id": "thv", "name": "Thailand visa, paper form", "sub": "35 x 45 mm", "w": 35, "h": 45, "top": 5, "from": "mfa.go.th", "suggest": [31, 35], "note": "Photo taken in the last 6 months. The online e-visa form may ask for something different, so check its upload page."},
+  {"id": "tr", "name": "Turkey visa", "sub": "50 x 60 mm", "w": 50, "h": 60, "top": 9, "from": "", "suggest": [32, 36], "unsure": 1, "note": "Plain light background."},
+  {"id": "uk", "name": "UK passport", "sub": "Paper form, 35 x 45 mm. Online: read the note", "w": 35, "h": 45, "top": 6, "from": "gov.uk", "head": [29, 34], "warn": "<b>Applying online? Do not use a cropped photo.</b> Upload the original, showing head, shoulders and upper body. They crop it for you. It must be at least 600 x 750 pixels.<br><br><b>Paper form:</b> photos must be professionally printed and not cut down from a larger picture, so a photo booth or shop is safer.", "find": "england britain scotland wales"},
+  {"id": "us", "name": "US visa or passport", "sub": "Printed 2 x 2 inches, online 600 x 600 pixels", "w": 51, "h": 51, "top": 7, "from": "travel.state.gov", "head": [25, 35], "px": [600, 600], "kb": 240, "warn": "<b>US passport:</b> they ask for the original photo with no changes by phone apps, so a photo shop is safer. The online size here is for <b>visa</b> forms: square JPEG, up to 240 KB.", "find": "usa america united states"},
+  {"id": "vn", "name": "Vietnam e-visa", "sub": "4 x 6 cm, JPEG under 2 MB", "w": 40, "h": 60, "top": 8, "from": "", "suggest": [34, 40], "kb": 2000, "unsure": 1, "note": "White background, no glasses."},
+  {"id": "s1", "name": "Standard 35 x 45 mm", "sub": "Reported for Mexico, Russia, South Africa and Sri Lanka", "w": 35, "h": 45, "top": 4.5, "from": "", "suggest": [32, 36], "unsure": 1, "note": "The most common passport photo size."},
+  {"id": "s2", "name": "Standard 4 x 6 cm", "sub": "40 x 60 mm", "w": 40, "h": 60, "top": 8, "from": "", "suggest": [34, 40], "note": "A common size for forms in Asia."},
+  {"id": "s3", "name": "Standard 3 x 4 cm", "sub": "30 x 40 mm", "w": 30, "h": 40, "top": 4, "from": "", "suggest": [26, 30], "note": "Often used for school, work and licence forms."}
 ];
 let type = TYPES[0], img = null, view = 1, pos = { x: 0, y: 0, s: 1, r: 0, q: 0 }, out = {};
 
 /* ---------- choosing ---------- */
-$('types').innerHTML = TYPES.map((t, i) => `<button data-t="${i}">${t.name}<small>${t.sub}</small></button>`).join('');
+$('types').innerHTML = TYPES.map((t, i) => `<button data-t="${i}">${t.name}<small>${t.sub}${t.unsure ? '. <i>Check first</i>' : ''}</small></button>`).join('');
+$('find').addEventListener('input', () => {
+  const q = $('find').value.trim().toLowerCase(); let n = 0;
+  document.querySelectorAll('#types button').forEach((b, i) => { const t = TYPES[i], hit = (t.name + ' ' + t.sub + ' ' + (t.find || '')).toLowerCase().includes(q); b.style.display = hit ? '' : 'none'; n += hit; });
+  $('none').style.display = n ? 'none' : '';
+});
 $('types').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { type = TYPES[b.dataset.t]; openEditor(); } });
 $('ogo').addEventListener('click', () => {
   const w = +$('ow').value, h = +$('oh').value, px = $('ou').value === 'px', max = px ? 4000 : 150, min = px ? 50 : 10;
@@ -119,10 +157,12 @@ function go(n) {
   if (n === 2) { size(); paint(); }
 }
 $('back').addEventListener('click', () => go(view - 1));
+const FACE = $('steps').innerHTML;
 function openEditor() {
   $('note').className = 'note' + (type.warn ? ' warn' : '');
-  $('note').innerHTML = `<p>${type.warn || type.note}</p><p><small>${type.head ? `Head: ${type.head[0]} to ${type.head[1]} mm, chin to crown.` : 'No official head size found, so the lines are a guide.'}${type.from ? ` Rules from ${type.from}, checked 2 Jan 2027. They can change, so check before you apply.` : ''}</small></p>`;
-  $('tips').innerHTML = (type.warn ? type.warn + '<br><br>' : '') + 'Stand in front of a plain, light wall, facing a window. Look straight ahead with the mouth closed. Ask someone to take it from about 1.5 metres away and leave space around the head.';
+  $('note').innerHTML = `<p>${type.warn || type.note}</p><p><small>${type.doc ? '' : type.head ? `Head: ${type.head[0]} to ${type.head[1]} mm, chin to crown.` : 'No official head size found, so the lines are a guide.'}${type.from ? ` Rules from ${type.from}, checked 2 Jan 2027. They can change, so check before you apply.` : ''}${type.unsure ? ' <b>Check first:</b> this comes from travel and photo websites, not an official page we could read.' : ''}</small></p>`;
+  $('steps').innerHTML = type.doc ? '<li>Drag the photo to move it. Pinch to zoom.</li><li>Fit the whole passport page inside the box.</li><li>Use Straighten so the lines of text are level.</li>' : FACE;
+  $('tips').innerHTML = type.doc ? type.note + '<br><br>Lay the passport flat in good light. Take the photo from straight above, with no glare and all four corners showing.' : (type.warn ? type.warn + '<br><br>' : '') + 'Stand in front of a plain, light wall, facing a window. Look straight ahead with the mouth closed. Ask someone to take it from about 1.5 metres away and leave space around the head.';
   $('empty').style.display = img ? 'none' : ''; $('next').disabled = !img;
   go(2); if (img) fit();
 }
@@ -177,6 +217,7 @@ function paint() {
   const fw = type.w * k, fh = type.h * k, L = -fw / 2, T = -fh / 2;
   cx.beginPath(); cx.rect(-W, -H, 2 * W, 2 * H); cx.rect(L, T, fw, fh); cx.fillStyle = '#e4e0d6d9'; cx.fill('evenodd');
   cx.lineWidth = 2; cx.strokeStyle = '#22303c'; cx.strokeRect(L, T, fw, fh);
+  if (type.doc) { cx.restore(); return; }
   const [a, b] = type.head || type.suggest, top = T + type.top * k;
   cx.fillStyle = '#2f9e6b55'; cx.fillRect(L, top + a * k, fw, (b - a) * k);
   const line = (y, c) => { cx.lineWidth = 4; cx.strokeStyle = '#ffffffc0'; cx.beginPath(); cx.moveTo(L, y); cx.lineTo(L + fw, y); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = c; cx.stroke(); };
@@ -244,7 +285,8 @@ async function makeSheet() {
 async function makeOne(limit) {
   const [w, h] = type.px || [Math.round(type.w * MM), Math.round(type.h * MM)], c = crop(w, h); let q = .95, b = await withDpi(await jpeg(c, q), DPI);
   while (limit && b.size > limit * 1000 && q > .1) { q -= .05; b = await withDpi(await jpeg(c, q), DPI); }
-  return { w, h, blob: b, over: !!limit && b.size > limit * 1000, rough: q < .5 };
+  if (type.min && b.size < type.min * 1000) b = await withDpi(await jpeg(c, 1), DPI);
+  return { w, h, blob: b, small: !!type.min && b.size < type.min * 1000, over: !!limit && b.size > limit * 1000, rough: q < .5 };
 }
 const say = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1000) + ' KB';
 let job = 0;
@@ -252,14 +294,14 @@ async function showOne() {
   const my = ++job; $('saveOne').disabled = true; const o = await makeOne(+$('kb').value || 0); if (my !== job) return;
   out.one = o.blob; $('oneImg').src = URL.createObjectURL(o.blob); $('saveOne').disabled = o.over;
   const sharp = type.w / pos.s < o.w * .6;
-  $('oneText').textContent = `${o.w} x ${o.h} pixels, ${say(o.blob.size)}, JPEG.` + (o.over ? ' It cannot be made that small. Try a higher limit.' : o.rough ? ' It may look rough at this file size.' : '') + (sharp ? ' The original photo is small, so this may look blurry.' : '');
+  $('oneText').textContent = `${o.w} x ${o.h} pixels, ${say(o.blob.size)}, JPEG.` + (o.over ? ' It cannot be made that small. Try a higher limit.' : o.rough ? ' It may look rough at this file size.' : '') + (o.small ? ` The form wants at least ${type.min} KB, so try a larger original photo.` : '') + (sharp ? ' The original photo is small, so this may look blurry.' : '');
 }
 $('next').addEventListener('click', async () => {
   if (!img) return;
   $('next').disabled = true; $('next').textContent = 'Making photos...'; await new Promise(r => setTimeout(r, 30));
   try {
     $('kb').value = type.kb || '';
-    const sheet = type.online ? null : await makeSheet(); out.sheet = sheet && sheet.blob; $('saveSheet').parentNode.style.display = type.online || type.id === 'hko' ? 'none' : '';
+    const sheet = type.online ? null : await makeSheet(); out.sheet = sheet && sheet.blob; $('saveSheet').parentNode.style.display = type.online ? 'none' : '';
     $('saveSheet').disabled = !sheet; $('sheetImg').src = sheet ? URL.createObjectURL(sheet.blob) : '';
     $('sheetText').innerHTML = sheet ? `${sheet.p.n} ${sheet.p.n === 1 ? 'copy' : 'copies'} on a <b>6 x 4 inch</b> photo (10 x 15 cm). Ask for <b>actual size, no enlarging</b>, then measure one: it should be ${Math.round(type.w * 10) / 10} x ${Math.round(type.h * 10) / 10} mm.` : 'This size is too big for a 6 x 4 inch photo. Save the single photo instead.';
     await showOne(); go(3);
