@@ -61,12 +61,42 @@ button:focus-visible { outline: 3px solid var(--star); outline-offset: 2px; }
 #grid span { display: block; font-size: 12px; color: var(--star); letter-spacing: 1px; height: 14px; }
 .opts { display: flex; gap: 10px; margin-top: 16px; }
 .opts button { flex: 1; }
+.veil { position: fixed; inset: 0; display: none; }
+#who { position: fixed; inset: 0; display: none; overflow: auto; touch-action: pan-y; padding: calc(24px + env(safe-area-inset-top)) 20px 24px; background: var(--whoBg); }
+#who.on { display: grid; align-content: safe center; justify-items: center; gap: 24px; }
+#who h1 { margin: 0; font-size: 28px; }
+#whoList { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; max-width: 980px; }
+#whoList button { border: 0; background: none; padding: 6px; width: clamp(120px, 22vmin, 180px); font: inherit; font-size: 21px; font-weight: 700; color: inherit; cursor: pointer; overflow-wrap: anywhere; }
+#whoList .pic { width: 100%; margin-bottom: 8px; box-shadow: 0 5px 0 #0000001f; }
+.pic { display: block; aspect-ratio: 1; border-radius: 50%; overflow: hidden; flex: none; }
+.pic svg { width: 100%; height: 100%; display: block; }
+#badge { position: fixed; display: none; pointer-events: none; }
+.person { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #dfe6ee; }
+.person .pic { width: 52px; }
+.person div { flex: 1; min-width: 0; font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
+.person small { display: block; font-weight: 400; font-size: 14px; color: #4c5a6e; }
+.field { display: flex; align-items: center; gap: 12px; margin: 12px 0; font-size: 16px; }
+.field input { flex: 1; min-width: 0; font: inherit; font-size: 18px; color: inherit; background: #fff; border: 2px solid #c9d3df; border-radius: 12px; min-height: 48px; padding: 6px 12px; user-select: text; -webkit-user-select: text; }
+.pics { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.pics button { padding: 0 !important; border: 4px solid transparent !important; background: none !important; border-radius: 50% !important; width: 56px; height: 56px; min-height: 0 !important; }
+.pics button.sel { border-color: #24324a !important; }
+.games { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.games th { text-align: left; font-weight: 600; color: #4c5a6e; font-size: 13px; }
+.games th, .games td { padding: 8px 8px 8px 0; border-bottom: 1px solid #e6ebf1; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+:root { --whoBg: var(--bg); }
+.person, .games th, .games td { border-color: var(--line); } .person small { color: var(--muted); }
+#badge { position: static; width: 30px; font-style: normal; }
+.pic { display: grid; place-items: center; }
+#people { margin-top: 16px; }
+#people p { font-size: 15px; margin: 12px 0 0; }
+.sub { display: flex; gap: 8px; margin-top: 10px; } .sub button { flex: 1; }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="top">
-    <button id="pick"><span id="name"></span><small id="solved"></small></button>
+    <button id="pick"><i id="badge" class="pic"></i><span id="name"></span><small id="solved"></small></button>
     <div id="count"><div><b id="moves">0</b>Moves</div><div><b id="best">0</b>Best possible</div><div id="timeBox"><b id="time">0:00</b>Time</div></div>
   </div>
   <svg id="board" viewBox="-20 -20 680 640" aria-label="Car park"></svg>
@@ -80,8 +110,10 @@ button:focus-visible { outline: 3px solid var(--star); outline-offset: 2px; }
   <div class="btns"><button id="replay">Try again</button><button id="next" class="main">Next puzzle</button></div>
 </div></div>
 <div id="menu" class="dlg" role="dialog" aria-label="Choose a puzzle"><div class="card">
-  <h1>Choose a puzzle</h1><div id="tabs"></div><div id="grid"></div>
+  <div class="sub"><button data-view="puz">Puzzles</button><button data-view="people">Players and records</button></div>
+  <div id="people"></div><div id="puz"><div id="tabs"></div><div id="grid"></div>
   <div class="opts"><button id="optTime"></button><button id="optSound"></button></div>
+  </div>
   <div class="btns"><button id="menuHow">How to play</button><button id="menuClose" class="main">Back to puzzle</button></div>
 </div></div>
 <div id="help" class="dlg" role="dialog" aria-label="How to play"><div class="card">
@@ -90,6 +122,7 @@ button:focus-visible { outline: 3px solid var(--star); outline-offset: 2px; }
   <p>One slide is one move, however far it goes. Three stars means you matched the best possible score without a hint. Two stars means you were close.</p>
   <div class="btns"><button id="helpClose" class="main">Got it</button></div>
 </div></div>
+<div id="who" role="dialog" aria-label="Who is playing?"><h1>Who is playing?</h1><div id="whoList"></div></div>
 <script>
 /* Each puzzle is 6 rows of 6, then the fewest moves that solve it. A = the red car, which leaves on the right of row 3. */
 const SETS = {
@@ -253,11 +286,22 @@ function solveAll(vs, start, cap = 1e9) {
 const $ = id => document.getElementById(id), board = $('board'), NAMES = Object.keys(SETS);
 
 /* ---------- saved progress ---------- */
-const KEY = 'parkpro_v1';
-const save = { set: NAMES[0], at: {}, stars: {}, hist: [], hints: 0, secs: 0, timer: false, sound: true, seen: false };
-try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-if (!SETS[save.set]) save.set = NAMES[0];
-function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+const KEY = 'parkpro_v2';
+let DATA, save;
+function newPlayer(name) {
+  const id = Math.max(0, ...(DATA ? DATA.players.map(p => p.id) : [])) + 1;
+  return { id, name, pic: (id - 1) % 6, col: (id - 1) % PICCOLS.length, log: [], last: 0, set: NAMES[0], at: {}, stars: {}, hist: [], hints: 0, secs: 0, timer: false, sound: true, seen: false };
+}
+const PICCOLS = ['#ffd84d', '#8fd3f4', '#ffb3cf', '#a9e2a0', '#cdb6f2', '#ffbf87'];
+try { DATA = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!DATA || !Array.isArray(DATA.players) || !DATA.players.length) {
+  DATA = null; const first = newPlayer('Player 1');
+  try { Object.assign(first, JSON.parse(localStorage.getItem('parkpro_v1') || '{}')); } catch (e) {} /* keeps progress from before there were players */
+  DATA = { cur: first.id, players: [first] };
+}
+save = DATA.players.find(p => p.id === DATA.cur) || DATA.players[0];
+DATA.players.forEach(p => { if (!SETS[p.set]) p.set = NAMES[0]; if (!Array.isArray(p.log)) p.log = []; });
+function store() { try { localStorage.setItem(KEY, JSON.stringify(DATA)); } catch (e) {} }
 const idx = () => Math.min(SETS[save.set].length - 1, save.at[save.set] || 0);
 const level = () => SETS[save.set][idx()];
 const starsOf = (s, i) => save.stars[s + i] || 0;
@@ -366,7 +410,7 @@ async function finish() {
   let st = n <= best ? 3 : n <= Math.ceil(best * 1.35) ? 2 : 1;
   if (hinted) st = Math.min(st, 2);
   const k = save.set + idx(); save.stars[k] = Math.max(save.stars[k] || 0, st);
-  const secs = save.secs; save.hist = []; save.hints = 0; save.secs = 0; store();
+  const secs = save.secs; logGame({ p: `${save.set} ${idx() + 1}`, m: n, b: best, x: st, s: secs, h: save.hints }); save.hist = []; save.hints = 0; save.secs = 0; store();
   cheer(); await slide(0, EXIT, EXIT + 3, 700); busy = true;
   $('wonStars').innerHTML = '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>';
   $('wonTitle').textContent = n <= best && !hinted ? 'Perfect' : 'Out!';
@@ -377,6 +421,7 @@ function toBoard(e) { const m = board.getScreenCTM(); return [(e.clientX - m.e) 
 board.addEventListener('pointerdown', e => {
   wake(); if (busy || drag) return;
   const g = e.target.closest('.veh'); if (!g) return;
+  save.last = Date.now();
   const i = +g.dataset.i, [lo, hi] = rangeOf(vs, ps, i), [x, y] = toBoard(e);
   drag = { id: e.pointerId, i, lo, hi, at: vs[i].h ? x : y, from: ps[i], p: ps[i] };
   try { board.setPointerCapture(e.pointerId); } catch (_) {}
@@ -424,7 +469,7 @@ function menu() {
   $('grid').innerHTML = SETS[tab].map((_, i) => `<button data-n="${i}" class="${tab === save.set && i === idx() ? 'cur' : ''}" aria-label="${tab} ${i + 1}, ${starsOf(tab, i)} stars">${i + 1}<span>${'★'.repeat(starsOf(tab, i))}</span></button>`).join('');
   $('optTime').textContent = 'Timer: ' + (save.timer ? 'On' : 'Off'); $('optSound').textContent = 'Sound: ' + (save.sound ? 'On' : 'Off');
 }
-on('pick', () => { if (!busy) { tab = save.set; menu(); $('menu').classList.add('on'); } });
+on('pick', () => { if (!busy) { tab = save.set; menu(); editing = null; sure = false; view('puz'); drawPeople(); $('menu').classList.add('on'); } });
 on('menuClose', () => $('menu').classList.remove('on'));
 on('optTime', () => { save.timer = !save.timer; store(); menu(); show(); });
 on('optSound', () => { save.sound = !save.sound; store(); menu(); });
@@ -436,11 +481,84 @@ $('grid').addEventListener('click', e => {
   if (tab === save.set && +b.dataset.n === idx()) return $('menu').classList.remove('on');
   save.set = tab; save.at[tab] = +b.dataset.n; load(true);
 });
-setInterval(() => { if (save.timer && !document.hidden && save.hist.length && !document.querySelector('.dlg.on')) { save.secs++; $('time').textContent = clock(save.secs); if (save.secs % 5 === 0) store(); } }, 1000);
+setInterval(() => { if (!document.hidden && save.hist.length && !document.querySelector('.dlg.on, #who.on')) { save.secs++; $('time').textContent = clock(save.secs); if (save.secs % 5 === 0) store(); } }, 1000);
 ['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 
+/* ---------- players: what is special to this game ---------- */
+const GAME = 'Car Park Pro', HEADS = ['When', 'Puzzle', 'Moves', 'Stars', 'Time', 'Hints'];
+const cells = g => [when(g.t), g.p, `${g.m} (best ${g.b})`, '★'.repeat(g.x), clockOf(g.s), g.h];
+const summary = p => `Now on ${p.set} ${Math.min(SETS[p.set].length - 1, p.at[p.set] || 0) + 1} &middot; ${Object.keys(p.stars).length} of 100 puzzles solved`;
+const picOf = p => `<svg viewBox="0 0 100 100">${R(0, 0, 100, 100, 0, PICCOLS[p.col])}<text x="50" y="68" text-anchor="middle" font-size="52" font-weight="700" fill="#1f2933" font-family="-apple-system,Segoe UI,sans-serif">${esc([...p.name][0].toUpperCase())}</text></svg>`;
+const setPic = (p, d) => { p.col = +d.c; };
+const picPicker = p => `<div class="pics">${PICCOLS.map((c, k) => `<button data-do="pic" data-c="${k}" class="${k === p.col ? 'sel' : ''}" aria-label="Colour ${k + 1}"><span class="pic" style="background:${c}"></span></button>`).join('')}</div>`;
+const closePanels = () => $('menu').classList.remove('on');
+function view(v) { $('puz').style.display = v === 'puz' ? '' : 'none'; $('people').style.display = v === 'people' ? '' : 'none'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('main', b.dataset.view === v)); }
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => view(b.dataset.view)));
+function playerChanged(quiet) { showBadge(); load(false); if (quiet) { tab = save.set; menu(); $('menu').classList.add('on'); } else if (!save.seen) $('help').classList.add('on'); }
+
+/* ---------- players and their records (kept on this device only) ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const clockOf = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+function when(t) {
+  const d = new Date(t), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), ago = Math.round((day(new Date()) - day(d)) / 864e5);
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return (ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) + ' ' + time;
+}
+const KEEP = 300; /* games remembered for each player */
+function logGame(g) { save.log.unshift({ t: Date.now(), ...g }); save.log.length = Math.min(save.log.length, KEEP); save.last = Date.now(); store(); }
+function usePlayer(id) { DATA.cur = id; save = DATA.players.find(p => p.id === id); store(); $('who').classList.remove('on'); playerChanged(); }
+function askWho() {
+  $('whoList').innerHTML = DATA.players.map(p => `<button data-p="${p.id}"><span class="pic">${picOf(p)}</span>${esc(p.name)}</button>`).join('');
+  $('who').classList.add('on');
+}
+$('whoList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) usePlayer(+b.dataset.p); });
+let editing = null, sure = false;
+function drawPeople() {
+  const p = DATA.players.find(x => x.id === editing);
+  $('people').innerHTML = !p
+    ? DATA.players.map(x => `<div class="person"><span class="pic">${picOf(x)}</span><div>${esc(x.name)}<small>${summary(x)}</small><small>${x.last ? 'Last played ' + when(x.last) : 'Not played yet'}</small></div><button data-do="open" data-p="${x.id}">Record</button></div>`).join('') +
+      `<div class="acts"><button data-do="add">Add player</button>${DATA.players.length > 1 ? '<button data-do="who">Change player</button>' : ''}</div>` +
+      '<p>Records stay on this iPad only, so each iPad has its own. First names or nicknames are best. Deleting the app icon deletes its records.</p>'
+    : `<div class="field"><label for="pname">Name</label><input id="pname" maxlength="20" autocomplete="off" autocapitalize="words" value="${esc(p.name)}"></div>` + picPicker(p) +
+      `<p>${summary(p)}</p>` +
+      (p.log.length ? `<table class="games"><tr>${HEADS.map(h => `<th>${h}</th>`).join('')}</tr>${p.log.slice(0, 50).map(g => `<tr>${cells(g).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : '<p>No finished games recorded yet.</p>') +
+      `<div class="acts"><button data-do="back">All players</button>${p.log.length ? '<button data-do="copy">Copy record</button>' : ''}${DATA.players.length > 1 ? `<button data-do="del">${sure ? 'Tap again to delete ' + esc(p.name) : 'Delete player'}</button>` : ''}</div>`;
+}
+async function copyRecord(p, b) {
+  const text = [`${GAME} record: ${p.name}`, summary(p).replace(/&middot;/g, '-'), '', HEADS.join(' | '), ...p.log.map(g => cells(g).join(' | '))].join('\n');
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Could not copy'; }
+}
+$('people').addEventListener('input', e => { if (e.target.id === 'pname') { const p = DATA.players.find(x => x.id === editing); p.name = e.target.value.trim() || 'Player'; store(); showBadge(); } });
+$('people').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const p = DATA.players.find(x => x.id === editing), was = sure; sure = false;
+  switch (b.dataset.do) {
+    case 'open': editing = +b.dataset.p; break;
+    case 'back': editing = null; break;
+    case 'add': { const n = newPlayer('Player ' + (DATA.players.length + 1)); DATA.players.push(n); editing = n.id; store(); break; }
+    case 'who': closePanels(); askWho(); return;
+    case 'pic': setPic(p, b.dataset); store(); break;
+    case 'copy': copyRecord(p, b); return;
+    case 'del':
+      if (!was) { sure = true; break; }
+      DATA.players = DATA.players.filter(x => x !== p); editing = null;
+      if (DATA.cur === p.id) { DATA.cur = DATA.players[0].id; save = DATA.players[0]; playerChanged(true); }
+      store(); break;
+  }
+  showBadge(); drawPeople();
+});
+function showBadge() { $('badge').style.display = DATA.players.length > 1 ? 'block' : 'none'; $('badge').innerHTML = picOf(save); }
+/* With several players, ask who is playing when the game opens, or after a 30 minute break. */
+let awaySince = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) awaySince = Date.now();
+  else if (awaySince && Date.now() - awaySince > 18e5 && DATA.players.length > 1) { closePanels(); askWho(); }
+});
+
+showBadge();
 load(false);
-if (!save.seen) $('help').classList.add('on');
+if (DATA.players.length > 1) askWho();
+else if (!save.seen) $('help').classList.add('on');
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>

@@ -56,6 +56,33 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd16f; ove
 #levels button.done:not(.sel) { background: #dff5e6; border-color: #8fcda6; }
 .panel p { font-size: 15px; line-height: 1.45; color: #4c5a6e; margin: 10px 0 0; }
 .foot { display: flex; justify-content: flex-end; margin-top: 18px; }
+.veil { position: fixed; inset: 0; display: none; }
+#who { position: fixed; inset: 0; display: none; overflow: auto; touch-action: pan-y; padding: calc(24px + env(safe-area-inset-top)) 20px 24px; background: var(--whoBg); }
+#who.on { display: grid; align-content: safe center; justify-items: center; gap: 24px; }
+#who h1 { margin: 0; font-size: 28px; }
+#whoList { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; max-width: 980px; }
+#whoList button { border: 0; background: none; padding: 6px; width: clamp(120px, 22vmin, 180px); font: inherit; font-size: 21px; font-weight: 700; color: inherit; cursor: pointer; overflow-wrap: anywhere; }
+#whoList .pic { width: 100%; margin-bottom: 8px; box-shadow: 0 5px 0 #0000001f; }
+.pic { display: block; aspect-ratio: 1; border-radius: 50%; overflow: hidden; flex: none; }
+.pic svg { width: 100%; height: 100%; display: block; }
+#badge { position: fixed; display: none; pointer-events: none; }
+.person { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #dfe6ee; }
+.person .pic { width: 52px; }
+.person div { flex: 1; min-width: 0; font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
+.person small { display: block; font-weight: 400; font-size: 14px; color: #4c5a6e; }
+.field { display: flex; align-items: center; gap: 12px; margin: 12px 0; font-size: 16px; }
+.field input { flex: 1; min-width: 0; font: inherit; font-size: 18px; color: inherit; background: #fff; border: 2px solid #c9d3df; border-radius: 12px; min-height: 48px; padding: 6px 12px; user-select: text; -webkit-user-select: text; }
+.pics { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.pics button { padding: 0 !important; border: 4px solid transparent !important; background: none !important; border-radius: 50% !important; width: 56px; height: 56px; min-height: 0 !important; }
+.pics button.sel { border-color: #24324a !important; }
+.games { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.games th { text-align: left; font-weight: 600; color: #4c5a6e; font-size: 13px; }
+.games th, .games td { padding: 8px 8px 8px 0; border-bottom: 1px solid #e6ebf1; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+:root { --whoBg: #8fd16f; }
+#badge { right: calc(74px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); width: 48px; }
+.panel .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.tabs button { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .arrow, .ring, .hand, #next, .balloon > g { animation: none; } }
 </style>
 </head>
@@ -63,6 +90,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd16f; ove
 <svg id="game" viewBox="-60 -60 740 720" aria-label="Car park"></svg>
 <button id="restart" class="round" aria-label="Start this car park again"></button>
 <button id="gear" class="round" aria-label="Grown-ups: press and hold"><i></i></button>
+<span id="badge" class="pic"></span>
 <div id="tip">Grown-ups: press and hold</div>
 
 <div id="win">
@@ -76,6 +104,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd16f; ove
 <div id="settings" role="dialog" aria-label="Grown-ups">
   <div class="panel">
     <h1>Grown-ups</h1>
+    <div class="tabs"><button data-tab="people">Players and records</button><button data-tab="opts">Settings</button></div>
+    <div id="people"></div>
+    <div id="opts">
+    <p id="optsFor"></p>
     <div class="row"><span>Sounds</span><div class="seg" data-set="sound"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
     <div class="row"><span>Voice at the end</span><div class="seg" data-set="voice"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
     <div class="row"><span>Helping hand</span><div class="seg" data-set="hint"><button data-v="6">Quick</button><button data-v="15">Slow</button><button data-v="0">Off</button></div></div>
@@ -83,9 +115,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd16f; ove
     <h2>Choose a car park (easy to hard)</h2>
     <div id="levels"></div>
     <p>Tap a car and it drives by itself, or slide it with a finger. To keep the iPad inside this game, turn on Guided Access in iPad Settings, Accessibility.</p>
+    </div>
     <div class="foot"><button id="closeSettings" class="sel">Back to game</button></div>
   </div>
 </div>
+
+<div id="who" role="dialog" aria-label="Who is playing?"><h1>Who is playing?</h1><div id="whoList"></div></div>
 
 <script>
 /* Each level is 6 rows of 6. A = the red car, which leaves on the right of row 3. Dots are empty. */
@@ -185,12 +220,22 @@ const $ = id => document.getElementById(id);
 const game = $('game');
 
 /* ---------- saved choices ---------- */
-const KEY = 'carpark_v1';
-const save = { level: 0, done: [], sound: true, voice: true, hint: 6, balloons: true };
-try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-if (!(save.level >= 0 && save.level < LEVELS.length)) save.level = 0;
-if (!Array.isArray(save.done)) save.done = [];
-function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+const KEY = 'carpark_v2';
+let DATA, save;
+function newPlayer(name) {
+  const id = Math.max(0, ...(DATA ? DATA.players.map(p => p.id) : [])) + 1;
+  return { id, name, pic: (id - 1) % 6, col: (id - 1) % PICCOLS.length, log: [], last: 0, level: 0, done: [], sound: true, voice: true, hint: 6, balloons: true };
+}
+const PICCOLS = ['#ffd84d', '#8fd3f4', '#ffb3cf', '#a9e2a0', '#cdb6f2', '#ffbf87'];
+try { DATA = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!DATA || !Array.isArray(DATA.players) || !DATA.players.length) {
+  DATA = null; const first = newPlayer('Player 1');
+  try { Object.assign(first, JSON.parse(localStorage.getItem('carpark_v1') || '{}')); } catch (e) {} /* keeps progress from before there were players */
+  DATA = { cur: first.id, players: [first] };
+}
+save = DATA.players.find(p => p.id === DATA.cur) || DATA.players[0];
+DATA.players.forEach(p => { if (!(p.level >= 0 && p.level < LEVELS.length)) p.level = 0; if (!Array.isArray(p.done)) p.done = []; if (!Array.isArray(p.log)) p.log = []; });
+function store() { try { localStorage.setItem(KEY, JSON.stringify(DATA)); } catch (e) {} }
 
 /* ---------- sounds, made on the device ---------- */
 let ac;
@@ -282,6 +327,8 @@ $('gear').firstElementChild.innerHTML = ICON_GEAR;
 
 /* ---------- the car park ---------- */
 let vs, ps, dist, nodes, busy, drag, who, hintTimer, token = 0;
+let play = { on: false, moves: 0, secs: 0, hands: 0, best: 0 }; /* this go at this level */
+setInterval(() => { if (play.on && !document.hidden && !$('settings').classList.contains('on') && !$('who').classList.contains('on')) play.secs++; }, 1000);
 const keyOf = p => p.join('');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -301,6 +348,7 @@ function startLevel(n) {
   save.level = n; store();
   vs = parseLevel(LEVELS[n]); ps = vs.map(v => v.pos);
   dist = solveAll(vs, ps);
+  play = { on: false, moves: 0, secs: 0, hands: 0, best: dist.get(keyOf(ps)) };
   who = n % ANIMALS.length; busy = false; drag = null;
   let bays = '';
   for (let k = 1; k < N; k++) bays += `M${k * 100} 8V592M8 ${k * 100}H592`;
@@ -348,8 +396,10 @@ async function driveTo(i, from, to) {
   await settle(i, to);
 }
 async function settle(i, to) {
+  const moved = ps[i] !== to;
   ps[i] = to; place(i, to);
   if (i === 0 && to === EXIT) return leave();
+  if (moved) play.moves++;
   sfx.park(); armHint();
   const my = token;
   busy = true; await sleep(120); if (my === token) busy = false; /* swallows accidental double taps */
@@ -386,6 +436,7 @@ game.addEventListener('pointerdown', e => {
   const g = e.target.closest('.veh'); if (!g) return;
   const i = +g.dataset.i, [lo, hi] = rangeOf(vs, ps, i), [x, y] = toBoard(e);
   clearHint();
+  if (!play.on) { play.on = true; save.last = Date.now(); store(); }
   drag = { id: e.pointerId, i, lo, hi, at: vs[i].h ? x : y, from: ps[i], p: ps[i], far: 0 };
   try { game.setPointerCapture(e.pointerId); } catch (_) {}
 });
@@ -422,10 +473,11 @@ function armHint() {
   clearHint();
   if (!save.hint) return;
   hintTimer = setTimeout(() => {
-    if (busy || drag || $('settings').classList.contains('on')) return;
+    if (busy || drag || $('settings').classList.contains('on') || $('who').classList.contains('on')) return;
     const m = nextHelpful(); if (!m) return;
     const v = vs[m[0]], p = ps[m[0]], x = (v.h ? p : v.lane) * 100, y = (v.h ? v.lane : p) * 100;
     const w = v.h ? v.len * 100 : 100, h = v.h ? 100 : v.len * 100;
+    play.hands++;
     $('ringHolder').innerHTML = R(x - 3, y - 3, w + 6, h + 6, 28, '#fff59a', 'class="ring"');
     $('handHolder').innerHTML = `<g transform="translate(${x + w / 2 + 6} ${y + h / 2 + 8})"><g class="hand">${P('M-9 0a10 10 0 0 1 20 0v34l30 7q12 4 11 17l-4 30q-2 14-16 14H6q-9 0-15-9l-24-27q-8-10 1-16 8-5 17 3l6 6z', '#ffe2c4', 'stroke="#24324a" stroke-width="5" stroke-linejoin="round"')}</g></g>`;
   }, save.hint * 1000);
@@ -463,7 +515,8 @@ async function leave() {
   const my = token;
   busy = true; clearHint();
   if (!save.done.includes(save.level)) save.done.push(save.level);
-  store();
+  play.on = false;
+  logGame({ l: save.level, m: play.moves + 1, b: play.best, s: play.secs, h: play.hands });
   const level = save.level;
   sfx.out();
   await tween(300, k => { if (my === token) $('gatePole').setAttribute('transform', `rotate(${-88 * ease(k)} 616 190)`); });
@@ -506,8 +559,14 @@ gear.addEventListener('pointerdown', () => {
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => gear.addEventListener(t, endHold));
 gear.addEventListener('contextmenu', e => e.preventDefault());
 
-function openSettings() { clearHint(); drawSettings(); $('settings').classList.add('on'); }
+function openSettings() { clearHint(); editing = null; sure = false; showTab('people'); drawSettings(); drawPeople(); $('settings').classList.add('on'); }
+function showTab(t) {
+  $('people').style.display = t === 'people' ? '' : 'none'; $('opts').style.display = t === 'opts' ? '' : 'none';
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('sel', b.dataset.tab === t));
+}
+const closePanels = () => $('settings').classList.remove('on');
 function drawSettings() {
+  $('optsFor').textContent = DATA.players.length > 1 ? `These settings are for ${save.name}.` : '';
   document.querySelectorAll('[data-set]').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === String(save[s.dataset.set]))));
   $('levels').innerHTML = LEVELS.map((_, i) => `<button data-l="${i}" class="${i === save.level ? 'sel' : ''} ${save.done.includes(i) ? 'done' : ''}">${i + 1}</button>`).join('');
 }
@@ -515,11 +574,82 @@ $('settings').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'closeSettings') { $('settings').classList.remove('on'); armHint(); }
   else if (b.dataset.l) { $('settings').classList.remove('on'); startLevel(+b.dataset.l); }
-  else { save[b.parentNode.dataset.set] = JSON.parse(b.dataset.v); store(); drawSettings(); }
+  else if (b.dataset.tab) { showTab(b.dataset.tab); drawSettings(); }
+  else if (b.closest('[data-set]')) { save[b.parentNode.dataset.set] = JSON.parse(b.dataset.v); store(); drawSettings(); }
 });
 ['gesturestart', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 
+/* ---------- players: what is special to this game ---------- */
+const GAME = 'Car Park', HEADS = ['When', 'Level', 'Moves', 'Time', 'Helping hand'];
+const cells = g => [when(g.t), g.l + 1, `${g.m} (best ${g.b})`, clockOf(g.s), g.h ? g.h + (g.h === 1 ? ' time' : ' times') : 'Not needed'];
+const summary = p => `Now on level ${p.level + 1} &middot; ${new Set(p.done).size} of ${LEVELS.length} levels finished`;
+const picOf = p => `<svg viewBox="-50 -52 100 100">${R(-50, -52, 100, 100, 0, PICCOLS[p.col])}${animal(p.pic, 0, p.pic === 1 ? 12 : 2, 1)}</svg>`;
+const setPic = (p, d) => { if (d.a) p.pic = +d.a; else p.col = +d.c; };
+const picPicker = p => `<div class="pics">${ANIMALS.map(([n], a) => `<button data-do="pic" data-a="${a}" class="${a === p.pic ? 'sel' : ''}" aria-label="${n}"><span class="pic">${picOf({ pic: a, col: p.col })}</span></button>`).join('')}</div><div class="pics">${PICCOLS.map((c, k) => `<button data-do="pic" data-c="${k}" class="${k === p.col ? 'sel' : ''}" aria-label="Colour ${k + 1}"><span class="pic" style="background:${c}"></span></button>`).join('')}</div>`;
+function playerChanged(quiet) { showBadge(); startLevel(save.level); if (quiet) drawSettings(); }
+
+/* ---------- players and their records (kept on this device only) ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const clockOf = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+function when(t) {
+  const d = new Date(t), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), ago = Math.round((day(new Date()) - day(d)) / 864e5);
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return (ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) + ' ' + time;
+}
+const KEEP = 300; /* games remembered for each player */
+function logGame(g) { save.log.unshift({ t: Date.now(), ...g }); save.log.length = Math.min(save.log.length, KEEP); save.last = Date.now(); store(); }
+function usePlayer(id) { DATA.cur = id; save = DATA.players.find(p => p.id === id); store(); $('who').classList.remove('on'); playerChanged(); }
+function askWho() {
+  $('whoList').innerHTML = DATA.players.map(p => `<button data-p="${p.id}"><span class="pic">${picOf(p)}</span>${esc(p.name)}</button>`).join('');
+  $('who').classList.add('on');
+}
+$('whoList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) usePlayer(+b.dataset.p); });
+let editing = null, sure = false;
+function drawPeople() {
+  const p = DATA.players.find(x => x.id === editing);
+  $('people').innerHTML = !p
+    ? DATA.players.map(x => `<div class="person"><span class="pic">${picOf(x)}</span><div>${esc(x.name)}<small>${summary(x)}</small><small>${x.last ? 'Last played ' + when(x.last) : 'Not played yet'}</small></div><button data-do="open" data-p="${x.id}">Record</button></div>`).join('') +
+      `<div class="acts"><button data-do="add">Add player</button>${DATA.players.length > 1 ? '<button data-do="who">Change player</button>' : ''}</div>` +
+      '<p>Records stay on this iPad only, so each iPad has its own. First names or nicknames are best. Deleting the app icon deletes its records.</p>'
+    : `<div class="field"><label for="pname">Name</label><input id="pname" maxlength="20" autocomplete="off" autocapitalize="words" value="${esc(p.name)}"></div>` + picPicker(p) +
+      `<p>${summary(p)}</p>` +
+      (p.log.length ? `<table class="games"><tr>${HEADS.map(h => `<th>${h}</th>`).join('')}</tr>${p.log.slice(0, 50).map(g => `<tr>${cells(g).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : '<p>No finished games recorded yet.</p>') +
+      `<div class="acts"><button data-do="back">All players</button>${p.log.length ? '<button data-do="copy">Copy record</button>' : ''}${DATA.players.length > 1 ? `<button data-do="del">${sure ? 'Tap again to delete ' + esc(p.name) : 'Delete player'}</button>` : ''}</div>`;
+}
+async function copyRecord(p, b) {
+  const text = [`${GAME} record: ${p.name}`, summary(p).replace(/&middot;/g, '-'), '', HEADS.join(' | '), ...p.log.map(g => cells(g).join(' | '))].join('\n');
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Could not copy'; }
+}
+$('people').addEventListener('input', e => { if (e.target.id === 'pname') { const p = DATA.players.find(x => x.id === editing); p.name = e.target.value.trim() || 'Player'; store(); showBadge(); } });
+$('people').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const p = DATA.players.find(x => x.id === editing), was = sure; sure = false;
+  switch (b.dataset.do) {
+    case 'open': editing = +b.dataset.p; break;
+    case 'back': editing = null; break;
+    case 'add': { const n = newPlayer('Player ' + (DATA.players.length + 1)); DATA.players.push(n); editing = n.id; store(); break; }
+    case 'who': closePanels(); askWho(); return;
+    case 'pic': setPic(p, b.dataset); store(); break;
+    case 'copy': copyRecord(p, b); return;
+    case 'del':
+      if (!was) { sure = true; break; }
+      DATA.players = DATA.players.filter(x => x !== p); editing = null;
+      if (DATA.cur === p.id) { DATA.cur = DATA.players[0].id; save = DATA.players[0]; playerChanged(true); }
+      store(); break;
+  }
+  showBadge(); drawPeople();
+});
+function showBadge() { $('badge').style.display = DATA.players.length > 1 ? 'block' : 'none'; $('badge').innerHTML = picOf(save); }
+/* With several players, ask who is playing when the game opens, or after a 30 minute break. */
+let awaySince = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) awaySince = Date.now();
+  else if (awaySince && Date.now() - awaySince > 18e5 && DATA.players.length > 1) { closePanels(); askWho(); }
+});
+
+showBadge();
 startLevel(save.level);
+if (DATA.players.length > 1) askWho();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>
